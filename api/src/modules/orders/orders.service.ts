@@ -110,18 +110,31 @@ export const createOrder = async (orderData: any): Promise<iOrder> => {
  
   let total = subTotal
   let discountPercent = 0
+  let discountAmount = 0
+  let couponProductId: string | undefined
   if (orderData.couponCode) {
     const coupon = await CouponService.search(orderData.couponCode)
     if (!coupon) throw new AppError(404, 'El cupón ingresado no es válido o ya no existe')
     
-    const couponError = CouponService.validateCoupon(coupon, orderData.paymentMethod, orderData.deliveryType);
+    const couponError = CouponService.validateCoupon(coupon, orderData.paymentMethod, orderData.deliveryType, items.map(item => item.productId));
     if (couponError) {
       throw new AppError(400, couponError);
     }
     
     discountPercent = coupon.discountPercent
-    const discount = (subTotal * discountPercent) / 100
-    total = subTotal - discount
+    if (coupon.productId) {
+      couponProductId = String(coupon.productId)
+      const productSubtotal = items
+        .filter(item => item.productId === couponProductId)
+        .reduce((sum, item) => {
+          const addonsTotal = (item.addons || []).reduce((addonsSum, addon) => addonsSum + addon.price * addon.quantity, 0)
+          return sum + (item.price + (item.precioIngredientes ?? 0) + addonsTotal) * item.quantity
+        }, 0)
+      discountAmount = productSubtotal * discountPercent / 100
+    } else {
+      discountAmount = subTotal * discountPercent / 100
+    }
+    total = subTotal - discountAmount
   }
 
   let deliveryCost = 0
@@ -162,7 +175,9 @@ export const createOrder = async (orderData: any): Promise<iOrder> => {
     deliveryType:  orderData.deliveryType,
     paymentMethod: orderData.paymentMethod,
     couponCode:    orderData.couponCode,
+    couponProductId,
     discountPercent,
+    discountAmount,
     subtotal:      subTotal,
     deliveryCost,
     surcharge, // NUEVO: Guardamos el recargo aplicado
@@ -221,7 +236,7 @@ export const update = async (
 
     if (newDeliveryCost !== undefined) {
       updateData.deliveryCost = newDeliveryCost;
-      const discount = (oldOrder.subtotal * oldOrder.discountPercent) / 100;
+      const discount = oldOrder.discountAmount ?? (oldOrder.subtotal * oldOrder.discountPercent) / 100;
       const baseTotal = oldOrder.subtotal - discount + newDeliveryCost;
       const recalculated = applyCreditSurcharge(baseTotal, oldOrder.paymentMethod);
       updateData.surcharge = recalculated.surcharge;

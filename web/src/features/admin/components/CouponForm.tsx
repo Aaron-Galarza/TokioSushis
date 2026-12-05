@@ -1,9 +1,11 @@
-import { AdminInput } from './ui/AdminInput';
+import { AdminInput, AdminSelect } from './ui/AdminInput';
 import { PAYS, CDAYS, DS, PAYMENT_LABELS } from '@/constants/admin';
+import type { AdminCouponProduct, CouponFormValues } from '@/types';
 
 interface Props {
-  cpForm: { code: string; discountPercent: string; active: boolean; validDays: string[]; validPaymentMethods: string[] };
-  setCpForm: (fn: (prev: any) => any) => void;
+  cpForm: CouponFormValues;
+  setCpForm: React.Dispatch<React.SetStateAction<CouponFormValues>>;
+  products: AdminCouponProduct[];
   cpEditId: string | null;
   cpErr: string;
   compact?: boolean;
@@ -12,7 +14,7 @@ interface Props {
   toggleArr: (field: 'validDays' | 'validPaymentMethods', val: string) => void;
 }
 
-export function CouponForm({ cpForm, setCpForm, cpEditId, cpErr, compact = false, save, cancel, toggleArr }: Props) {
+export function CouponForm({ cpForm, setCpForm, products, cpEditId, cpErr, compact = false, save, cancel, toggleArr }: Props) {
   return (
     <div className="flex flex-col gap-3">
       {cpErr && <p className="text-red-400 text-xs">{cpErr}</p>}
@@ -20,20 +22,39 @@ export function CouponForm({ cpForm, setCpForm, cpEditId, cpErr, compact = false
         <AdminInput
           placeholder="CÓDIGO"
           value={cpForm.code}
-          onChange={e => setCpForm((p: any) => ({ ...p, code: e.target.value.toUpperCase() }))}
+          onChange={e => setCpForm(p => ({ ...p, code: e.target.value.toUpperCase() }))}
           className={compact ? 'flex-1' : ''}
         />
         <AdminInput
           type="number"
           placeholder="% descuento"
           value={cpForm.discountPercent}
-          onChange={e => setCpForm((p: any) => ({ ...p, discountPercent: e.target.value }))}
+          onChange={e => setCpForm(p => ({ ...p, discountPercent: e.target.value }))}
           className={compact ? 'w-32' : ''}
         />
       </div>
 
       {!compact && (
         <>
+          <div>
+            <label htmlFor="coupon-product" className="mb-1.5 block text-xs text-white/40">Producto asociado (opcional)</label>
+            <AdminSelect
+              id="coupon-product"
+              value={cpForm.productId}
+              onChange={e => setCpForm(p => ({ ...p, productId: e.target.value }))}
+            >
+              <option value="">Todos los productos (cupón general)</option>
+              {cpForm.productId && !products.some(product => product._id === cpForm.productId) && (
+                <option value={cpForm.productId}>Producto no disponible — elegí otro o limpiá la selección</option>
+              )}
+              {products.map(product => (
+                <option key={product._id} value={product._id}>
+                  {product.title}{product.active ? '' : ' (inactivo)'}
+                </option>
+              ))}
+            </AdminSelect>
+            <p className="mt-1 text-[11px] text-white/35">Sin producto, descuenta sobre todo el subtotal. Asociado, descuenta solo sobre ese producto y sus adicionales.</p>
+          </div>
           <div>
             <p className="text-white/40 text-xs mb-1.5">Días válidos (vacío = todos)</p>
             <div className="flex flex-wrap gap-1.5">

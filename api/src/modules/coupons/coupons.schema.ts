@@ -5,6 +5,7 @@ const couponBaseSchema = z.object({
   Code: z.string().min(1, 'El codigo del cupon es obligatorio').optional(),
   discountPercent: z.number().min(1).max(100).optional(),
   Percent: z.number().min(1).max(100).optional(),
+  productId: z.string().regex(/^[a-f\d]{24}$/i, 'Producto inválido').nullable().optional(),
   active: z.boolean().optional(),
   validDays: z.array(z.string()).optional(),
   validPaymentMethods: z.array(z.enum(['cash', 'debito', 'credito', 'transferencia'])).optional(),

@@ -7,13 +7,13 @@ const DS: Record<string, string> = { monday: 'Lun', tuesday: 'Mar', wednesday: '
 type CouponsHook = ReturnType<typeof useAdminCoupons>;
 
 export function CouponsTab({ hook }: { hook: CouponsHook }) {
-  const { coupons = [], cpForm, setCpForm, cpEditId, cpErr, save, edit, remove, cancel, toggleArr } = hook;
+  const { coupons = [], products = [], cpForm, setCpForm, cpEditId, cpErr, save, edit, remove, cancel, toggleArr } = hook;
 
   return (
     <div className="grid md:grid-cols-2 gap-5">
       <AdminCard>
         <h2 className="font-semibold text-white text-sm mb-4">{cpEditId ? 'Editar Cupón' : 'Nuevo Cupón'}</h2>
-        <CouponForm cpForm={cpForm} setCpForm={setCpForm} cpEditId={cpEditId} cpErr={cpErr} save={save} cancel={cancel} toggleArr={toggleArr} />
+        <CouponForm cpForm={cpForm} setCpForm={setCpForm} products={products} cpEditId={cpEditId} cpErr={cpErr} save={save} cancel={cancel} toggleArr={toggleArr} />
       </AdminCard>
 
       <AdminCard>
@@ -28,6 +28,9 @@ export function CouponsTab({ hook }: { hook: CouponsHook }) {
                 </p>
                 <p className="text-white/30 text-xs">
                   {c.validDays?.length ? `Días: ${c.validDays.map((d: string) => DS[d] || d).join(', ')}` : 'Todos los días'} · {c.validPaymentMethods?.length ? c.validPaymentMethods.join(', ') : 'Todos los métodos'}
+                </p>
+                <p className="mt-1 text-white/30 text-xs">
+                  {c.productId ? `Solo para: ${products.find(product => product._id === String(c.productId))?.title ?? 'producto no disponible'}` : 'Aplicable al subtotal completo'}
                 </p>
               </div>
               <div className="flex gap-2">

@@ -42,7 +42,9 @@ export interface iOrder extends Document {
   items: iCartItem[];
   notes?: string;
   couponCode?: string;
+  couponProductId?: string;
   discountPercent: number;
+  discountAmount?: number;
   subtotal: number;
   deliveryType: 'pickup' | 'delivery';
   paymentMethod: PaymentMethod;
@@ -94,7 +96,9 @@ const OrderSchema = new Schema<iOrder>({
     default: ''
   },
   couponCode: { type: String },
+  couponProductId: { type: String },
   discountPercent: { type: Number, default: 0, min: 0 },
+  discountAmount: { type: Number, min: 0 },
   subtotal: { type: Number, required: true, min: 0 },
   deliveryType: { type: String, enum: ['pickup', 'delivery'], required: true },
   paymentMethod: { type: String, enum: validPaymentMethods, required: true },

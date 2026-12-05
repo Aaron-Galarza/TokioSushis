@@ -25,6 +25,7 @@ export const generateComandaHTML = (order: any): string => {
 
   const orderDate = dt.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const orderTime = dt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const discountAmount = order.discountAmount ?? order.discount ?? ((order.subtotal * (order.discountPercent ?? 0)) / 100);
 
   const itemsHtml = order.items?.map((item: any) => `
     <div style="margin-bottom: 8px; font-size: 1.1em;">
@@ -98,7 +99,7 @@ export const generateComandaHTML = (order: any): string => {
         <div class="totals">
           <p>Subtotal: $${order.subtotal?.toLocaleString('es-AR') || '0'}</p>
           ${order.deliveryCost > 0 ? `<p>Envío: $${order.deliveryCost.toLocaleString('es-AR')}</p>` : ''}
-          ${order.discount > 0 ? `<p>Descuento: -$${order.discount.toLocaleString('es-AR')}</p>` : order.couponCode ? `<p>Cupón (${order.discountPercent}%): -$${((order.subtotal * order.discountPercent) / 100).toLocaleString('es-AR')}</p>` : ''}
+          ${order.couponCode && discountAmount > 0 ? `<p>Cupón (${order.discountPercent}%${order.couponProductId ? ' producto específico' : ''}): -$${discountAmount.toLocaleString('es-AR')}</p>` : ''}
           
           <!-- 💳 FILA DE RECARGO EN COMANDA -->
           ${order.surcharge > 0 ? `<p>Recargo Tarjeta (15%): +$${order.surcharge.toLocaleString('es-AR')}</p>` : ''}

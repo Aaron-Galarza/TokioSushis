@@ -6,7 +6,6 @@ import { useCartStore } from '@/stores/cart.store';
 import { useDelivery } from './useDelivery';
 import { useShallow } from 'zustand/shallow'
 import api from '@/services/api';
-import type { Coupon } from '@/types';
 import { PAYMENT_LABELS, type PaymentKey } from '@/constants/admin';
 
 interface SavedOrder {
@@ -21,7 +20,7 @@ interface SavedOrder {
     addons?: Array<{ title?: string; name?: string; price: number; quantity: number }>;
     ingredientes?: Array<{ ingredienteNombre: string; grupoNombre: string; cantidad: number; precio: number }>;
   }>;
-  subtotal: number; discountPercent?: number; surcharge?: number; total: number; couponCode?: string;
+  subtotal: number; discountPercent?: number; discountAmount?: number; surcharge?: number; total: number; couponCode?: string;
 }
 
 export function useCheckout() {
@@ -45,6 +44,7 @@ export function useCheckout() {
     useShallow((state) => state.getTotals())
   );
   const { loading: isDeliveryLoading } = useDelivery();
+  const couponProductAvailable = !coupon?.productId || items.some(item => item.product.id === String(coupon.productId));
 
   const [name, setName]                     = useState('');
   const [phone, setPhone]                   = useState('');
@@ -59,15 +59,25 @@ export function useCheckout() {
 
   const isConfirmDisabled =
     items.length === 0 || !name.trim() || !phone.trim() || !paymentMethod ||
-    (deliveryType === 'delivery' && !deliveryAddress) || isDeliveryLoading || submitting;
+    (deliveryType === 'delivery' && !deliveryAddress) || isDeliveryLoading || submitting || !couponProductAvailable;
 
   const validateCoupon = async () => {
     if (!couponCode.trim()) return;
     setCouponLoading(true); setCouponError('');
     try {
-      const res = await api.post(`/coupons/validate/${couponCode.trim()}`, { paymentMethod: paymentMethod ?? undefined });
+      const res = await api.post(`/coupons/validate/${couponCode.trim()}`, {
+        paymentMethod: paymentMethod ?? undefined,
+        productIds: items.map(item => item.product.id),
+      });
       const d = res.data.data;
-      setCoupon({ id: d._id, code: d.code, discountPercent: d.discountPercent, active: true } as Coupon);
+      setCoupon({
+        id: d._id,
+        code: d.code,
+        discountPercent: d.discountPercent,
+        active: true,
+        productId: d.productId ? String(d.productId) : null,
+        productTitle: d.productTitle ?? null,
+      });
     } catch (err: any) {
       setCouponError(err.response?.data?.error || 'Cupón inválido');
       clearCoupon();
@@ -140,7 +150,7 @@ export function useCheckout() {
           itemTotal: (item.price + (item.precioIngredientes ?? 0) + (item.addons ?? []).reduce((sum, a) => sum + a.price * a.quantity, 0)) * item.quantity,
         })),
         subtotal: savedOrder.subtotal,
-        discount: savedOrder.subtotal * (savedOrder.discountPercent ?? 0) / 100,
+        discount: savedOrder.discountAmount ?? savedOrder.subtotal * (savedOrder.discountPercent ?? 0) / 100,
         surcharge: savedOrder.surcharge ?? 0,
         total: savedOrder.total,
         couponCode: savedOrder.couponCode ?? null,
@@ -157,11 +167,12 @@ export function useCheckout() {
   };
 
   return {
-    items, deliveryType, deliveryCoordinates, coupon, isDeliveryLoading,
+    items, deliveryType, deliveryCoordinates, coupon, isDeliveryLoading, couponProductAvailable,
     name, setName, phone, setPhone,
     notes, setNotes, 
     paymentMethod, setPaymentMethod,
     couponCode, couponLoading, couponError, validateCoupon, handleCouponInput,
+    removeCoupon: () => { clearCoupon(); setCouponCode(''); setCouponError(''); },
     submitting, submitError, isConfirmDisabled, handleConfirmOrder,
     unresolvedAddressModal,
     confirmUnresolvedDelivery: async () => {

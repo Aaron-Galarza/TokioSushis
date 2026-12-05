@@ -2,25 +2,11 @@ import { Request, Response } from 'express'
 import { sendError, sendSucces } from '../../utils/response'
 import * as CouponsService from './coupons.services'
 import { asyncHandler } from '../../utils/asyncHandler'
+import { ProductModel } from '../productos/products.model'
 
-const dayMap: Record<string, string> = {
-  domingo: 'sunday',
-  lunes: 'monday',
-  martes: 'tuesday',
-  miercoles: 'wednesday',
-  jueves: 'thursday',
-  viernes: 'friday',
-  sabado: 'saturday',
-}
-
-const getCurrentDay = () => {
-  const day = new Intl.DateTimeFormat('es-AR', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    weekday: 'long',
-  }).format(new Date())
-
-  const normalized = day.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  return dayMap[normalized] ?? normalized
+const validateLinkedProduct = async (productId: unknown): Promise<boolean> => {
+  if (productId === undefined || productId === null) return true;
+  return Boolean(await ProductModel.exists({ _id: productId }));
 }
 
 export const getAllCoupons = asyncHandler(async (_req: Request, res: Response) => {
@@ -29,6 +15,9 @@ export const getAllCoupons = asyncHandler(async (_req: Request, res: Response) =
 })
 
 export const createNewCoupon = asyncHandler(async (req: Request, res: Response) => {
+  if (!await validateLinkedProduct(req.body.productId)) {
+    return sendError(res, 'El producto asociado no existe', 400)
+  }
   const newCoupon = await CouponsService.create(req.body)
   return sendSucces(res, newCoupon, 201)
 })
@@ -39,19 +28,29 @@ export const validateCoupon = asyncHandler(async (req: Request, res: Response) =
   const result = await CouponsService.search(code as string)
   if (!result) return sendError(res, 'Cupon no valido, inexistente o expirado', 400)
 
-  if (result.validPaymentMethods?.length && !result.validPaymentMethods.includes(paymentMethod)) {
-    return sendError(res, 'Cupon no valido para este metodo de pago', 400)
+  const productIds = Array.isArray(req.body?.productIds)
+    ? req.body.productIds.filter((id: unknown): id is string => typeof id === 'string')
+    : []
+  const couponError = CouponsService.validateCoupon(result, paymentMethod ?? '', '', productIds)
+  if (couponError) return sendError(res, couponError, 400)
+
+  let productTitle: string | null = null
+  if (result.productId) {
+    const product = await ProductModel.findById(result.productId).select('title active').lean()
+    if (!product || !product.active) {
+      return sendError(res, 'El producto de este cupón ya no está disponible', 400)
+    }
+    productTitle = product.title
   }
 
-  if (result.validDays?.length && !result.validDays.includes(getCurrentDay())) {
-    return sendError(res, 'Cupon no valido para el dia de hoy', 400)
-  }
-
-  return sendSucces(res, result)
+  return sendSucces(res, { ...result.toObject(), productTitle })
 })
 
 export const updateCoupon = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params
+  if (!await validateLinkedProduct(req.body.productId)) {
+    return sendError(res, 'El producto asociado no existe', 400)
+  }
   const result = await CouponsService.modify(id as string, req.body)
   if (!result) return sendError(res, 'Cupon no encontrado', 404)
   return sendSucces(res, result, 200)

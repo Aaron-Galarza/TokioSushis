@@ -52,11 +52,14 @@ export function formatWhatsAppLink(phone: string, order: any): string {
     ? `\nTransferencia a: ${TRANSFER_INFO.alias}\nTitular: ${TRANSFER_INFO.holder}`
     : '';
 
+  const discountAmount = order.discountAmount ?? order.discount ?? (order.couponCode
+    ? (order.subtotal * (order.discountPercent ?? 0)) / 100
+    : 0);
   let financialBreakdown = `Total a abonar: $${order.total?.toLocaleString('es-AR')}`;
-  if (order.surcharge > 0 || order.discount > 0 || order.deliveryCost > 0) {
+  if (order.surcharge > 0 || discountAmount > 0 || order.deliveryCost > 0) {
     financialBreakdown = `Detalle de cuentas:\n` +
       `  - Subtotal: $${order.subtotal?.toLocaleString('es-AR')}\n` +
-      (order.discount > 0 ? `  - Descuento: -$${order.discount.toLocaleString('es-AR')}\n` : '') +
+      (discountAmount > 0 ? `  - Descuento: -$${discountAmount.toLocaleString('es-AR')}\n` : '') +
       (order.deliveryCost > 0 ? `  - Costo de envío: $${order.deliveryCost.toLocaleString('es-AR')}\n` : '') +
       (order.surcharge > 0 ? `  - Recargo Crédito (15%): +$${order.surcharge.toLocaleString('es-AR')}\n` : '') +
       `  Total Final: $${order.total?.toLocaleString('es-AR')}`;

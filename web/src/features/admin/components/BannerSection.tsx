@@ -44,6 +44,7 @@ export function BannerSection({ banner, setBanner, bannerSaved, setBannerSaved, 
               uploading={uploading}
               setUploading={setUploading}
               disabled={bannerSaving}
+              cropAspect={16 / 9}
               onUploaded={(url) => { setBanner(url); setBannerSaved(false); }}
             />
             <p className="mt-3 mb-1 text-white/40 text-xs">O pegá una URL pública</p>

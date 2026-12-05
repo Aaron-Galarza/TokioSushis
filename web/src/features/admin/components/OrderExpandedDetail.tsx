@@ -18,6 +18,9 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
   const [editingCost, setEditingCost] = useState(false);
   const [costInput, setCostInput] = useState(String(order.deliveryCost ?? 0));
   const [savingCost, setSavingCost] = useState(false);
+  const couponProduct = order.couponProductId
+    ? order.items?.find((item: { productId?: string }) => String(item.productId) === String(order.couponProductId))
+    : null;
 
   const handleSaveCost = async () => {
     const val = Number(costInput);
@@ -120,7 +123,7 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
         </div>
       )}
 
-      {order.couponCode && <p className="text-green-400 text-xs font-medium">Cupón: {order.couponCode} (−{order.discountPercent}%)</p>}
+      {order.couponCode && <p className="text-green-400 text-xs font-medium">Cupón: {order.couponCode} (−{order.discountPercent}%{couponProduct ? ` sobre ${couponProduct.title}` : ''})</p>}
 
       <div className="flex gap-2 flex-wrap pt-1">
         {order.status !== 'cancelled' && order.status !== 'delivered' && transition && (

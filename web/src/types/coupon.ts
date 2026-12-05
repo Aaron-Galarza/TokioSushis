@@ -3,6 +3,23 @@ export interface Coupon {
   code: string; // Ejemplo: "BURGER20"
   discountPercent: number;
   active: boolean;
-  validDays?: number[]; // Días de la semana válidos (0 para Domingo, 1 para Lunes, etc.)
+  productId?: string | null;
+  productTitle?: string | null;
+  validDays?: string[];
   validPaymentMethods?: ('cash' | 'debito' | 'credito' | 'transferencia')[];
+}
+
+export interface AdminCouponProduct {
+  _id: string;
+  title: string;
+  active: boolean;
+}
+
+export interface CouponFormValues {
+  code: string;
+  discountPercent: string;
+  active: boolean;
+  validDays: string[];
+  validPaymentMethods: string[];
+  productId: string;
 }

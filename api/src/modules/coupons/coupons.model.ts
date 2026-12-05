@@ -3,6 +3,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 export interface iCoupon extends Document {
   code: string;
   discountPercent: number;
+  productId?: mongoose.Types.ObjectId | null;
   active: boolean;
   validDays: string[];
   validPaymentMethods: string[];
@@ -21,6 +22,11 @@ const CouponSchema = new Schema<iCoupon>({
     required: [true, 'El porcentaje es obligatorio'],
     min: [1, 'El porcentaje debe ser mayor a 0'],
     max: [100, 'El porcentaje no puede superar 100'],
+  },
+  productId: {
+    type: Schema.Types.ObjectId,
+    ref: 'Producto',
+    default: null,
   },
   active: {
     type: Boolean,

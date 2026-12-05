@@ -44,10 +44,15 @@ export const deleteById = async (id: string): Promise<iCoupon | null> => {
  * En caso de invalidez, retorna un string con el motivo del rechazo; si es válido, retorna null.
  */
 export const validateCoupon = (
-  coupon: any, 
+  coupon: Pick<iCoupon, 'validDays' | 'validPaymentMethods' | 'productId'>,
   paymentMethod: string, 
-  deliveryType: string
+  _deliveryType: string,
+  productIds: string[] = [],
 ): string | null => {
+
+  if (coupon.productId && !productIds.includes(String(coupon.productId))) {
+    return 'Este cupón solo es válido para el producto asociado, que no está en el carrito';
+  }
   
   // Validacion de Dias de la Semana (campo real del schema: validDays, en ingles como CDAYS)
   if (coupon.validDays && coupon.validDays.length > 0) {
