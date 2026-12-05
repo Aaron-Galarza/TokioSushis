@@ -12,7 +12,10 @@ export function toWhatsAppPhone(value: string): string | null {
   const national = !explicitInternational && (
     /^0?[123]\d{9}$/.test(digits) ||
     /^9[123]\d{9}$/.test(digits) ||
-    /^0?[123]\d{1,3}15\d{6,8}$/.test(digits)
+    // Domestic 15 adds exactly two digits (plus an optional leading 0).
+    // Without the length check, e.g. a US +1 215... stored without + is misread.
+    (/^0?[123]\d{1,3}15\d{6,8}$/.test(digits) &&
+      (digits.length === (digits.startsWith('0') ? 13 : 12)))
   );
   const parsed = national
     ? parsePhoneNumberFromString(value.trim(), { defaultCountry: 'AR', extract: false })

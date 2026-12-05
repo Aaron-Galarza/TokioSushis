@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { toWhatsAppPhone } from '../../web/src/lib/whatsappPhone';
 import { formatWhatsAppLink, formatOrderReadyWhatsAppLink } from '../../web/src/features/admin/utils/whatsappMessage';
+import { OrderRow } from '../../web/src/features/admin/components/OrdersRows';
+
+const webRequire = createRequire(path.resolve(__dirname, '../../web/package.json'));
+const { createElement } = webRequire('react');
+const { renderToStaticMarkup } = webRequire('react-dom/server');
 
 const cases = [
   ['3624123456', '5493624123456'],
@@ -20,6 +27,8 @@ const cases = [
   ['3924123456', '5493924123456'], // No geographic allowlist on existing records.
   ['+1 (202) 555-0123', '12025550123'],
   ['12025550123', '12025550123'],
+  ['12151234567', '12151234567'],
+  ['13151234567', '13151234567'],
   ['+34 612 345 678', '34612345678'],
   ['34612345678', '34612345678'],
   ['+55 (11) 91234-5678', '5511912345678'],
@@ -48,6 +57,16 @@ for (const [input, expected] of cases) {
     const ready = new URL(formatOrderReadyWhatsAppLink(input, order));
     assert.equal(ready.pathname, `/${expected}`);
     assert.ok(ready.searchParams.get('text')?.includes('ya está listo'));
+  });
+
+  test(`el teléfono visible del panel lleva al chat correcto para ${input}`, () => {
+    const markup = renderToStaticMarkup(createElement(OrderRow, {
+      order: { ...order, customer: { name: 'Prueba', phone: input }, createdAt: '2026-12-05T12:00:00Z', status: 'pending' },
+      expanded: false, onToggle() {}, onStatus() {}, async onDelete() {},
+    }));
+    assert.ok(markup.includes(`href="https://wa.me/${expected}?text=`));
+    assert.ok(markup.includes('target="_blank"'));
+    assert.ok(markup.includes('rel="noopener noreferrer"'));
   });
 }
 
