@@ -6,6 +6,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "test:phone": "tsx --test tests/phone.test.ts",
+    "test:whatsapp": "tsx --tsconfig ../web/tsconfig.json --test tests/whatsapp.test.ts",
     "start": "node dist/server.js",
     "seed": "tsx scripts/seed.ts"
   },

@@ -1,10 +1,6 @@
 import { TRANSFER_INFO } from '@/constants/admin';
 import { formatOrderNumber } from '@/lib/format';
-import { normalizePhone } from '@/lib/phone';
-
-const cleanPhoneNumber = (phone: string): string => {
-  return normalizePhone(phone) ?? phone.replace(/\D/g, '');
-};
+import { toWhatsAppPhone } from '@/lib/whatsappPhone';
 
 function getFriendlyPaymentMethod(method: string, deliveryType: string): string {
   const payLabels: Record<string, string> = {
@@ -17,8 +13,8 @@ function getFriendlyPaymentMethod(method: string, deliveryType: string): string 
 }
 
 export function formatWhatsAppLink(phone: string, order: any): string {
-  if (!phone) return '#';
-  const cleanPhone = cleanPhoneNumber(phone);
+  const cleanPhone = toWhatsAppPhone(phone);
+  if (!cleanPhone) return '#';
 
   if (order.status === 'ready') return formatOrderReadyWhatsAppLink(phone, order);
   if (order.status === 'cancelled') return `https://wa.me/${cleanPhone}`;
@@ -107,8 +103,8 @@ ${closing}`;
 }
 
 export function formatOrderReadyWhatsAppLink(phone: string, order: any): string {
-  if (!phone) return '#';
-  const cleanPhone = cleanPhoneNumber(phone);
+  const cleanPhone = toWhatsAppPhone(phone);
+  if (!cleanPhone) return '#';
 
   const customerName = order.customer?.name || 'Cliente';
   const orderId = formatOrderNumber(order);

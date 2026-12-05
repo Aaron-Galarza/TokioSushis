@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { toWhatsAppPhone } from '../../web/src/lib/whatsappPhone';
+import { formatWhatsAppLink, formatOrderReadyWhatsAppLink } from '../../web/src/features/admin/utils/whatsappMessage';
+
+const cases = [
+  ['3624123456', '5493624123456'],
+  ['03624123456', '5493624123456'],
+  ['0362 15 412-3456', '5493624123456'],
+  ['362 15 4123456', '5493624123456'],
+  ['93624123456', '5493624123456'],
+  ['+54 362 412-3456', '5493624123456'],
+  ['543624123456', '5493624123456'],
+  ['+54 9 362 412-3456', '5493624123456'],
+  ['0054 9 362 412-3456', '5493624123456'],
+  ['5493624123456', '5493624123456'],
+  ['11 2345-6789', '5491123456789'],
+  ['3794123456', '5493794123456'],
+  ['2317 42-1234', '5492317421234'],
+  ['3924123456', '5493924123456'], // No geographic allowlist on existing records.
+  ['+1 (202) 555-0123', '12025550123'],
+  ['12025550123', '12025550123'],
+  ['+34 612 345 678', '34612345678'],
+  ['34612345678', '34612345678'],
+  ['+55 (11) 91234-5678', '5511912345678'],
+  ['5511912345678', '5511912345678'],
+  ['+598 99 123 456', '59899123456'],
+  ['59899123456', '59899123456'],
+  ['+44 7700 900123', '447700900123'],
+  ['0044 7700 900123', '447700900123'],
+] as const;
+
+const order = {
+  _id: '6b135f5b6d8c31861022d140', customer: { name: 'Cliente de prueba' },
+  items: [{ title: 'Rolls', quantity: 2, ingredientes: [{ cantidad: 1, ingredienteNombre: 'Atún', grupoNombre: 'Sabor' }] }],
+  total: 18000, subtotal: 20000, discountAmount: 2000, paymentMethod: 'cash', deliveryType: 'pickup',
+};
+
+for (const [input, expected] of cases) {
+  test(`el enlace abre el destino correcto para ${input}`, () => {
+    assert.equal(toWhatsAppPhone(input), expected);
+    for (const status of ['pending', 'in-preparation', 'ready', 'delivered', 'cancelled']) {
+      const link = new URL(formatWhatsAppLink(input, { ...order, status }));
+      assert.equal(link.origin, 'https://wa.me');
+      assert.equal(link.pathname, `/${expected}`);
+      if (status !== 'cancelled') assert.ok(link.searchParams.get('text')?.includes('#d140'));
+    }
+    const ready = new URL(formatOrderReadyWhatsAppLink(input, order));
+    assert.equal(ready.pathname, `/${expected}`);
+    assert.ok(ready.searchParams.get('text')?.includes('ya está listo'));
+  });
+}
+
+test('mantiene textos y personalización sin convertir un estado en otro', () => {
+  const text = (status: string) => new URL(formatWhatsAppLink('3624123456', { ...order, status })).searchParams.get('text')!;
+  assert.match(text('pending'), /Recibimos tu pedido/);
+  assert.match(text('pending'), /Atún/);
+  assert.match(text('pending'), /Descuento/);
+  assert.match(text('in-preparation'), /Estamos preparando/);
+  assert.match(text('delivered'), /cómo estuvo tu pedido/);
+  assert.equal(formatWhatsAppLink('3624123456', { ...order, status: 'ready' }), formatOrderReadyWhatsAppLink('3624123456', order));
+});
+
+for (const phone of ['', '12345678', '123456789', '0000000000', 'abc', '3624123456/3794123456']) {
+  test(`no inventa un chat para un teléfono incompleto: ${JSON.stringify(phone)}`, () => {
+    assert.equal(toWhatsAppPhone(phone), null);
+    assert.equal(formatWhatsAppLink(phone, order), '#');
+    assert.equal(formatOrderReadyWhatsAppLink(phone, order), '#');
+  });
+}

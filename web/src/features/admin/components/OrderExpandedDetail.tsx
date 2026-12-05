@@ -48,6 +48,10 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
       if (wantsToNotify) {
         if (order.customer?.phone) {
           const url = formatOrderReadyWhatsAppLink(order.customer.phone, order);
+          if (url === '#') {
+            alert('El teléfono está incompleto o no se puede interpretar. Revisá el código de área y de país antes de abrir WhatsApp.');
+            return;
+          }
           window.open(url, '_blank');
         } else {
           alert('Este cliente no tiene un número de teléfono registrado.');

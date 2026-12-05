@@ -57,7 +57,13 @@ export function OrderRow({ order, expanded, onToggle, onStatus, onDelete, onRefr
                     href={formatWhatsAppLink(order.customer.phone, order)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={e => e.stopPropagation()}
+                    onClick={e => {
+                      e.stopPropagation();
+                      if (e.currentTarget.getAttribute('href') === '#') {
+                        e.preventDefault();
+                        alert('El teléfono está incompleto o no se puede interpretar. Revisá el código de área y de país antes de abrir WhatsApp.');
+                      }
+                    }}
                     className="inline-flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 px-1.5 py-0.5 rounded transition-all duration-200 active:scale-95 group font-medium"
                   >
                     <Phone className="w-2.5 h-2.5 text-emerald-400 fill-emerald-400 transition-transform group-hover:scale-110" />
