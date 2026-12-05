@@ -55,10 +55,9 @@ export function CheckoutForm({ name, phone, phoneConfirmation, notes, onNameChan
           onChange={e => onPhoneChange(e.target.value)}
           onBlur={() => setPhoneBlurred(true)}
           aria-invalid={!!phoneError}
-          aria-describedby={`${id}-phone-help ${id}-phone-error`}
+          aria-describedby={`${id}-phone-error`}
           className={`bg-[#0A0A0A] border rounded-xl px-3 py-2.5 text-white placeholder-white/40 text-base w-full focus:outline-none focus:border-primary/70 transition-colors ${phoneError ? 'border-red-400' : 'border-white/10'}`}
         />
-        <p id={`${id}-phone-help`} className="text-xs leading-relaxed text-white/60">Aceptamos números de cualquier país. Incluí el código de país para poder contactarte por WhatsApp. Podés usar espacios, guiones y paréntesis.</p>
         <p id={`${id}-phone-error`} className="text-xs text-red-400" aria-live="polite">{phoneError}</p>
       </div>
       <div className="space-y-2">
