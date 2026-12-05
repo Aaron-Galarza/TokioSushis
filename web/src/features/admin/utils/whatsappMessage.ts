@@ -20,8 +20,22 @@ export function formatWhatsAppLink(phone: string, order: any): string {
   if (!phone) return '#';
   const cleanPhone = cleanPhoneNumber(phone);
 
+  if (order.status === 'ready') return formatOrderReadyWhatsAppLink(phone, order);
+  if (order.status === 'cancelled') return `https://wa.me/${cleanPhone}`;
+
   const customerName = order.customer?.name || 'Cliente';
   const orderId = formatOrderNumber(order);
+
+  if (order.status === 'delivered') {
+    const text = `¡Hola ${customerName}! Somos de Tokyo Sushis 🍣
+
+Queríamos saber cómo estuvo tu pedido #${orderId}. ¿Estaba todo como lo pediste? ¿Te gustó todo?
+
+Si faltó algo o hubo algún inconveniente, contanos por acá así podemos ayudarte.
+
+¡Gracias por elegirnos!`;
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+  }
   
   const itemsList = (order.items || [])
     .map((item: any) => {
@@ -65,9 +79,20 @@ export function formatWhatsAppLink(phone: string, order: any): string {
       `  Total Final: $${order.total?.toLocaleString('es-AR')}`;
   }
 
-  const text = `¡Hola ${customerName}! Desde Tokyo Sushis queremos confirmar tu pedido #${orderId}.
+  const inPreparation = order.status === 'in-preparation';
+  const greeting = inPreparation
+    ? `¡Hola ${customerName}! Estamos preparando tu pedido #${orderId} de Tokyo Sushis 🍣`
+    : `¡Hola ${customerName}! Recibimos tu pedido #${orderId} en Tokyo Sushis 🍣`;
+  const introduction = inPreparation
+    ? 'Tenemos anotado:'
+    : 'Queremos confirmar que esté todo como lo querés:';
+  const closing = inPreparation
+    ? '¿Está todo bien así? Si querés sumar algo o necesitás modificar una opción, escribinos cuanto antes y te confirmamos si todavía podemos hacerlo.'
+    : '¿Confirmamos así o querés agregar algo o modificar alguna opción? Contanos y lo revisamos antes de prepararlo.';
 
-Tu pedido:
+  const text = `${greeting}
+
+${introduction}
 ${itemsList}
 
 ${deliveryInfo}
@@ -76,7 +101,7 @@ ${notesInfo}
 
 ${financialBreakdown}
 
-¿Está todo perfecto o te gustaría realizar algún cambio? Avisanos y lo dejamos exacto a tu gusto.`;
+${closing}`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
