@@ -1,9 +1,9 @@
 import { TRANSFER_INFO } from '@/constants/admin';
 import { formatOrderNumber } from '@/lib/format';
+import { normalizePhone } from '@/lib/phone';
 
 const cleanPhoneNumber = (phone: string): string => {
-  const digits = phone.replace(/\D/g, '');
-  return digits.length === 10 && !digits.startsWith('54') ? '54' + digits : digits;
+  return normalizePhone(phone) ?? phone.replace(/\D/g, '');
 };
 
 function getFriendlyPaymentMethod(method: string, deliveryType: string): string {

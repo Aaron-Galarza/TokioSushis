@@ -7,6 +7,7 @@ import { useDelivery } from './useDelivery';
 import { useShallow } from 'zustand/shallow'
 import api from '@/services/api';
 import { PAYMENT_LABELS, type PaymentKey } from '@/constants/admin';
+import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 
 interface SavedOrder {
   orderNumber?: number;
@@ -48,6 +49,7 @@ export function useCheckout() {
 
   const [name, setName]                     = useState('');
   const [phone, setPhone]                   = useState('');
+  const [phoneConfirmation, setPhoneConfirmation] = useState('');
   const [notes, setNotes]                   = useState(''); 
   const [couponCode, setCouponCode]         = useState('');
   const [couponLoading, setCouponLoading]   = useState(false);
@@ -57,8 +59,11 @@ export function useCheckout() {
   // 📦 Dirección sin geolocalizar: Mapbox no la encontró, el costo se coordina por WhatsApp
   const [unresolvedAddressModal, setUnresolvedAddressModal] = useState(false);
 
+  const normalizedPhone = normalizePhone(phone);
+  const normalizedConfirmation = normalizePhone(phoneConfirmation);
+  const phonesMatch = normalizedPhone !== null && normalizedPhone === normalizedConfirmation;
   const isConfirmDisabled =
-    items.length === 0 || !name.trim() || !phone.trim() || !paymentMethod ||
+    items.length === 0 || !name.trim() || !phonesMatch || !paymentMethod ||
     (deliveryType === 'delivery' && !deliveryAddress) || isDeliveryLoading || submitting || !couponProductAvailable;
 
   const validateCoupon = async () => {
@@ -102,12 +107,18 @@ export function useCheckout() {
   };
 
   const submitOrder = async () => {
+    if (submitting) return;
+    if (!phonesMatch) {
+      setSubmitError(!normalizedPhone ? PHONE_ERROR : 'Revisá que ambos teléfonos sean válidos y coincidan.');
+      return;
+    }
     setSubmitting(true); setSubmitError('');
     try {
       const payload: Record<string, any> = {
         customer: {
           name: name.trim(),
-          phone: phone.trim(),
+          phone: normalizedPhone,
+          phoneConfirmation: normalizedConfirmation,
           ...(deliveryType === 'delivery' ? { address: deliveryAddress } : {}),
         },
         items: items.map(item => ({
@@ -168,7 +179,7 @@ export function useCheckout() {
 
   return {
     items, deliveryType, deliveryCoordinates, coupon, isDeliveryLoading, couponProductAvailable,
-    name, setName, phone, setPhone,
+    name, setName, phone, setPhone, phoneConfirmation, setPhoneConfirmation,
     notes, setNotes, 
     paymentMethod, setPaymentMethod,
     couponCode, couponLoading, couponError, validateCoupon, handleCouponInput,

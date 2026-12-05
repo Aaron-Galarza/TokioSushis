@@ -1,4 +1,14 @@
 import { z } from 'zod';
+import { normalizePhone } from '../../utils/phone';
+
+const phoneSchema = z.string().max(40).transform((value, ctx) => {
+  const phone = normalizePhone(value);
+  if (!phone) {
+    ctx.addIssue({ code: 'custom', message: 'Ingresá un teléfono de entre 7 y 15 dígitos, sin letras' });
+    return z.NEVER;
+  }
+  return phone;
+});
 
 const CartAddonSchema = z.object({
   addonId: z.string().min(1, 'El ID del adicional es requerido'),
@@ -29,9 +39,15 @@ const CoordinatesSchema = z.object({
 export const createOrderSchema = z.object({
   customer: z.object({
     name: z.string().min(1, 'El nombre del cliente es obligatorio'),
-    phone: z.string().min(1, 'El telefono del cliente es obligatorio'),
+    phone: phoneSchema,
+    // Opcional para pedidos de caja; el checkout público siempre lo envía.
+    phoneConfirmation: phoneSchema.optional(),
     address: z.string().optional(),
-  }),
+  }).superRefine((customer, ctx) => {
+    if (customer.phoneConfirmation !== undefined && customer.phone !== customer.phoneConfirmation) {
+      ctx.addIssue({ code: 'custom', message: 'Los teléfonos no coinciden', path: ['phoneConfirmation'] });
+    }
+  }).transform(({ phoneConfirmation: _confirmation, ...customer }) => customer),
   items: z.array(CartItemSchema).min(1, 'El carrito no puede estar vacio'),
   deliveryType: z.enum(['pickup', 'delivery'], {
     message: 'Tipo de entrega invalido. Opciones: pickup, delivery',
