@@ -22,7 +22,7 @@ export function Footer() {
             <div className="bg-gradient-to-br from-muted/50 to-transparent rounded-lg p-4 border border-border/50 hover:border-primary/30 transition-all flex flex-col items-center">
               <Clock className="w-5 h-5 text-primary mb-2" />
               <h3 className="text-white text-sm mb-1">Horarios</h3>
-              <p className="text-muted-foreground text-xs">Lun - Dom</p>
+              <p className="text-muted-foreground text-xs">Lun - Sáb</p>
               <p className="text-muted-foreground text-xs">19:30 - 23:45</p>
             </div>
 
