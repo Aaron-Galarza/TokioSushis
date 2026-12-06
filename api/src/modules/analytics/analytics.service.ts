@@ -74,7 +74,16 @@ export const getAnalytics = async (range: Range): Promise<AnalyticsStats> => {
     }
   }
 
-  return { total, efectivo, debito, credito, transferencia, entregados, deliveryTotal, topProduct: getTopProduct(productMap) };
+  return {
+    total: Math.max(0, total - deliveryTotal),
+    efectivo,
+    debito,
+    credito,
+    transferencia,
+    entregados,
+    deliveryTotal,
+    topProduct: getTopProduct(productMap),
+  };
 };
 
 // ─── Escribir en daily cuando una orden se entrega ───────
