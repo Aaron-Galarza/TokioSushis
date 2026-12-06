@@ -63,9 +63,10 @@ export function OverviewTab() {
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
           </div>
         ) : a && (
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-2 sm:gap-3">
             {[
               { icon: TrendingUp,  label: 'Ventas Totales', value: `$${(a.total ?? 0).toLocaleString('es-AR')}` },
+              { icon: Bike,        label: 'Envíos Totales', value: `$${(a.deliveryTotal ?? 0).toLocaleString('es-AR')}` },
               { icon: DollarSign,  label: 'Efectivo',       value: `$${(a.efectivo ?? 0).toLocaleString('es-AR')}` },
               { icon: CreditCard,  label: 'Débito',         value: `$${(a.debito ?? 0).toLocaleString('es-AR')}` },
               { icon: CreditCard,  label: 'Crédito',        value: `$${(a.credito ?? 0).toLocaleString('es-AR')}` },
@@ -76,7 +77,7 @@ export function OverviewTab() {
               <div
                 key={label}
                 className={`bg-[#0A0A0A] rounded-lg p-3 border border-[#2A2A2A] flex flex-col gap-1.5
-                  ${i === 6 ? 'col-span-2 md:col-span-1' : ''}`}
+                  ${i === 7 ? 'col-span-2 md:col-span-1' : ''}`}
               >
                 <div className="flex items-center gap-1.5">
                   <Icon className="w-3.5 h-3.5 shrink-0 text-primary" />

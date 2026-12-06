@@ -1,6 +1,6 @@
 import { DailyAnalyticsModel } from './daily.model';
-import { iOrder } from '../orders/orders.model';
-import { argDate } from '../../utils/Timezone';
+import { iOrder, OrderModel } from '../orders/orders.model';
+import { argDate, argToUTC } from '../../utils/Timezone';
 import { Range, getRangeStartDate } from '../../utils/dateRange';
 import type { ClientSession } from 'mongoose';
 
@@ -13,6 +13,7 @@ interface AnalyticsStats {
   credito: number;
   transferencia: number;
   entregados: number;
+  deliveryTotal: number;
   topProduct: { title: string; quantity: number } | null;
 }
 
@@ -27,8 +28,23 @@ export const getAnalytics = async (range: Range): Promise<AnalyticsStats> => {
     date: { $gte: startDate, $lte: endDate },
   }).lean();
 
+  const endExclusiveDate = new Date(`${endDate}T12:00:00.000Z`);
+  endExclusiveDate.setUTCDate(endExclusiveDate.getUTCDate() + 1);
+  const endExclusive = endExclusiveDate.toISOString().slice(0, 10);
+  const [deliveryStats] = await OrderModel.aggregate<{ _id: null; deliveryTotal: number }>([
+    {
+      $match: {
+        status: 'delivered',
+        deleted: { $ne: true },
+        createdAt: { $gte: argToUTC(startDate), $lt: argToUTC(endExclusive) },
+      },
+    },
+    { $group: { _id: null, deliveryTotal: { $sum: { $ifNull: ['$deliveryCost', 0] } } } },
+  ]);
+  const deliveryTotal = deliveryStats?.deliveryTotal ?? 0;
+
   if (dailies.length === 0) {
-    return { total: 0, efectivo: 0, debito: 0, credito: 0, transferencia: 0, entregados: 0, topProduct: null };
+    return { total: 0, efectivo: 0, debito: 0, credito: 0, transferencia: 0, entregados: 0, deliveryTotal, topProduct: null };
   }
 
   const productMap: Record<string, { qty: number; title: string }> = {};
@@ -58,7 +74,7 @@ export const getAnalytics = async (range: Range): Promise<AnalyticsStats> => {
     }
   }
 
-  return { total, efectivo, debito, credito, transferencia, entregados, topProduct: getTopProduct(productMap) };
+  return { total, efectivo, debito, credito, transferencia, entregados, deliveryTotal, topProduct: getTopProduct(productMap) };
 };
 
 // ─── Escribir en daily cuando una orden se entrega ───────
