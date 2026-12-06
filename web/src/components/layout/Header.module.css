@@ -1,0 +1,43 @@
+.menuHeader {
+  position: sticky;
+  top: 0;
+  backdrop-filter: blur(12px);
+}
+
+@media (max-width: 767px) {
+  .menuHeader {
+    position: relative;
+    padding-top: env(safe-area-inset-top, 0px);
+    /* A filter on the header would trap the fixed cart inside the header. */
+    backdrop-filter: none;
+  }
+
+  .menuCart {
+    position: fixed;
+    top: calc(0.625rem + env(safe-area-inset-top, 0px));
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    z-index: 40;
+    transition: background-color 180ms ease, border-color 180ms ease,
+      color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .menuCart[data-floating='true'] {
+    color: var(--color-primary-foreground);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 45%), 0 0 0 4px rgb(197 168 111 / 10%);
+    animation: floatIn 220ms ease-out both;
+  }
+
+  @keyframes floatIn {
+    from { transform: translateY(-3px) scale(0.96); }
+    to { transform: translateY(0) scale(1); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menuCart {
+    transition: none;
+    animation: none !important;
+  }
+}

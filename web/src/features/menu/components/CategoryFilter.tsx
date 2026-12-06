@@ -47,9 +47,8 @@ export const CategoryFilter = ({
   };
 
   return (
-    /* 📱 SE FIJA ACÁ: 'max-md:sticky max-md:top-0 max-md:z-50' hace que en mobile quede pegado arriba al scrollear */
-    <div className="w-full bg-black/95 backdrop-blur-md py-4 border-b border-white/5 max-md:sticky max-md:top-0 max-md:z-50">
-      <div className="relative mx-auto w-full max-w-6xl group">
+    <div className="w-full bg-black/95 backdrop-blur-md py-4 border-b border-white/5 max-md:sticky max-md:top-0 max-md:z-30">
+      <div className="relative mx-auto w-full max-w-6xl group max-md:pr-[max(4rem,calc(env(safe-area-inset-right,0px)+3.25rem))]">
         {showLeftArrow && (
           <button onClick={() => scroll('left')} className="absolute left-2 top-1/2 -translate-y-1/2 z-20 bg-black/80 hover:bg-zinc-900 text-white p-2 rounded-full border border-white/10 shadow-lg transition-all hidden md:flex items-center justify-center">
             <ChevronLeft className="w-5 h-5 text-primary" />
