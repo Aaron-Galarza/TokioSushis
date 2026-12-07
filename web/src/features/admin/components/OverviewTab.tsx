@@ -218,7 +218,7 @@ export function OverviewTab() {
               </span>
             </div>
             <button
-              onClick={async () => setEmergency(await apiToggle())}
+              onClick={async () => setEmergency(await apiToggle(!emergency))}
               className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all active:scale-95 whitespace-nowrap ${
                 emergency ? 'bg-green-600 hover:bg-green-500 text-white' : 'bg-red-600 hover:bg-red-500 text-white'
               }`}

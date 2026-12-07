@@ -62,7 +62,7 @@ export function useAdminConfig() {
   }, []);
 
   const toggleEmergency = async () => {
-    try { await apiToggleEmergency(); await reload(); }
+    try { await apiToggleEmergency(!emergency); await reload(); }
     catch (err) { console.error('toggleEmergency:', err); }
   };
 

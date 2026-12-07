@@ -15,7 +15,9 @@ export const getAdminConfig = asyncHandler(async (req: Request, res: Response) =
 });
 
 export const closeStore = asyncHandler(async (req: Request, res: Response) => {
-    const status = await ConfigService.closeStore();
+    const closed = req.body?.isEmergencyClosed;
+    if (typeof closed !== 'boolean') return sendError(res, 'Indicá si el cierre debe estar activo', 400);
+    const status = await ConfigService.closeStore(closed);
     return sendSucces(res, status);
 });
 
@@ -25,7 +27,18 @@ export const updateSchedule = asyncHandler(async (req: Request, res: Response) =
     // Accept a single day object or an array of days
     const updates = Array.isArray(raw) ? raw : [raw];
 
-    if (!updates.length || !updates[0]?.day) {
+    const days = new Set(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']);
+    const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+    for (const day of updates) {
+        const key = typeof day?.day === 'string' && day.day.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (!days.delete(key) || typeof day.isStoreOpen !== 'boolean' ||
+            typeof day.openTime !== 'string' || typeof day.closeTime !== 'string' ||
+            !time.test(day.openTime) || !time.test(day.closeTime) ||
+            (day.isStoreOpen && day.openTime >= day.closeTime)) {
+            return sendError(res, 'Revisá los días y horarios. Cada jornada abierta debe terminar después de la apertura.', 400);
+        }
+    }
+    if (!updates.length) {
         return sendError(res, 'Debes enviar al menos un día con su configuración', 400);
     }
 

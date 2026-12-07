@@ -70,14 +70,11 @@ export const updateBanner = async (bannerUrl: string): Promise<IConfig> => {
   return await config.save();
 };
 
-export const closeStore = async (): Promise<IConfig | null> => {
+export const closeStore = async (closed: boolean): Promise<IConfig | null> => {
   const config = await ConfigModel.getOrCreateConfig();
   if (!config) return null;
 
-  const nextStatus = !(config.isEmergencyClosed || config.isAllClose);
-  config.isEmergencyClosed = nextStatus;
-  config.isAllClose = nextStatus;
-  return await config.save();
+  return ConfigModel.findByIdAndUpdate(config._id, { $set: { isEmergencyClosed: closed, isAllClose: closed } }, { new: true });
 };
 
 export const updateSchedule = async (updates: IDaySchedule[]): Promise<IConfig> => {
