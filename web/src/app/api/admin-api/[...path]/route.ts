@@ -29,9 +29,27 @@ async function forward(request: NextRequest, context: Context): Promise<NextResp
   if (contentType) headers['Content-Type'] = contentType;
 
   try {
-    const body = MUTATING_METHODS.has(request.method) ? await request.arrayBuffer() : undefined;
-    if (body && body.byteLength > 6 * 1024 * 1024) {
-      return NextResponse.json({ error: 'Archivo demasiado grande' }, { status: 413 });
+    const limit = 6 * 1024 * 1024;
+    const tooLarge = () => NextResponse.json({ error: 'Archivo demasiado grande' }, { status: 413 });
+    let body: Blob | undefined;
+    if (MUTATING_METHODS.has(request.method) && request.body) {
+      if (Number(request.headers.get('content-length')) > limit) return tooLarge();
+      const reader = request.body.getReader();
+      const parts: ArrayBuffer[] = [];
+      let length = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          length += value.byteLength;
+          if (length > limit) {
+            void reader.cancel().catch(() => {});
+            return tooLarge();
+          }
+          parts.push(new Uint8Array(value).buffer);
+        }
+      } finally { reader.releaseLock(); }
+      body = new Blob(parts);
     }
     const upstream = await fetch(target, {
       method: request.method,
