@@ -11,8 +11,21 @@ export function useAdminGallery() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const reload = useCallback(async () => {
-    try { setImages(await fetchGallery()); } catch {}
+  const sequence = useRef(0);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const reload = useCallback(async (after?: string) => {
+    const id = ++sequence.current;
+    setLoading(true);
+    try {
+      const page = await fetchGallery(after);
+      if (id !== sequence.current) return;
+      setImages(previous => after ? [...previous, ...page.data.filter((img: GImg) => !previous.some(p => p.id === img.id))] : page.data);
+      setCursor(page.nextCursor);
+      setFailed(false);
+    } catch { if (id === sequence.current) setFailed(true); }
+    finally { if (id === sequence.current) setLoading(false); }
   }, []);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -42,5 +55,5 @@ export function useAdminGallery() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  return { images, uploading, copiedId, fileRef, reload, handleUpload, remove, copyUrl };
+  return { cursor, loading, failed, images, uploading, copiedId, fileRef, reload, handleUpload, remove, copyUrl };
 }

@@ -1,25 +1,28 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchAdminOrders, updateOrderStatus as apiUpdateStatus, deleteOrder as apiDeleteOrder } from '@/services/admin.service';
 import type { AdminRange } from '@/services/admin.service';
 
 // 🔥 Sumamos 'delivered' a los filtros válidos del Frontend
 export type SF = 'pending' | 'in-preparation' | 'completed' | 'delivered' | 'cancelled';
 
-export function useAdminOrders() {
+export function useAdminOrders(allStatuses = false) {
   const [orders, setOrders] = useState<any[]>([]);
   const [sFilter, setSFilter] = useState<SF>('pending');
   const [tRange, setTRange]   = useState<AdminRange>('hoy'); // 📅 Filtro temporal activo
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const seq = useRef(0);
   const [stale, setStale] = useState(false);
   const reload = useCallback(async () => {
     const id = ++seq.current;
-    try { const data = await fetchAdminOrders(tRange); if (id === seq.current) { setOrders(data); setStale(false); } } catch { if (id === seq.current) setStale(true); }
-  }, [tRange]);
+    try { const data = await fetchAdminOrders(tRange, page, allStatuses ? undefined : sFilter === "completed" ? "ready" : sFilter); if (id === seq.current) { setOrders(data.data); setCounts(data.counts); setHasMore(data.hasMore); setStale(false); } } catch { if (id === seq.current) setStale(true); }
+  }, [tRange, page, sFilter, allStatuses]);
 
   useEffect(() => {
     setOrders([]);
@@ -31,20 +34,9 @@ export function useAdminOrders() {
     return () => { ++seq.current; events.close(); if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
   }, [reload]);
 
-  // 📊 Contadores limpios 1:1 mapeados con la DB
-  const oCounts = useMemo(() => ({
-    pending:          orders.filter(o => o.status === 'pending').length,
-    'in-preparation': orders.filter(o => o.status === 'in-preparation').length,
-    completed:        orders.filter(o => o.status === 'ready').length, // 📦 Solo listos/terminados
-    delivered:        orders.filter(o => o.status === 'delivered').length, // 🏁 Entregados
-    cancelled:        orders.filter(o => o.status === 'cancelled').length,
-  }), [orders]);
-
-  // 🎯 Filtro estricto sin mezclas raras
-  const filteredOrders = useMemo(() => orders.filter(o => {
-    if (sFilter === 'completed') return o.status === 'ready';
-    return o.status === sFilter;
-  }), [orders, sFilter]);
+  const oCounts = { pending: counts.pending ?? 0, completed: counts.ready ?? 0, delivered: counts.delivered ?? 0,
+    cancelled: counts.cancelled ?? 0, 'in-preparation': counts['in-preparation'] ?? 0 };
+  const filteredOrders = orders;
 
   const updateStatus = useCallback(async (id: string, status: string, restock?: boolean) => {
     await apiUpdateStatus(id, status, undefined, restock);
@@ -56,18 +48,19 @@ export function useAdminOrders() {
     reload();
   }, [reload]);
 
-  return { 
-    orders, 
-    sFilter, 
-    setSFilter, 
-    tRange, 
-    setTRange, 
-    expandedId, 
-    setExpandedId, 
-    oCounts, 
-    stale, filteredOrders, 
-    updateStatus, 
-    removeOrder, 
-    reload 
+  return {
+    orders,
+    sFilter,
+    setSFilter: (filter: SF) => { setPage(1); setSFilter(filter); },
+    tRange,
+    setTRange: (range: AdminRange) => { setPage(1); setTRange(range); },
+    page, setPage, hasMore,
+    expandedId,
+    setExpandedId,
+    oCounts,
+    stale, filteredOrders,
+    updateStatus,
+    removeOrder,
+    reload
   };
 }

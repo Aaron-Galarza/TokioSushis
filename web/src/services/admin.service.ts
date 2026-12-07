@@ -2,8 +2,8 @@ import api from './admin-api';
 export type AdminRange = 'hoy' | 'ayer' | 'semana' | 'mes';
 
 // ── Orders ──────────────────────────────────────────────────────────────────
-export const fetchAdminOrders = (range: AdminRange = 'hoy') =>
-  api.get(`/orders/admin/range?range=${range}`).then(r => r.data.data ?? []);
+export const fetchAdminOrders = (range: AdminRange, page: number, status?: string) =>
+  api.get('/orders/admin/range', { params: { range, page, status } }).then(r => r.data);
 export const updateOrderStatus = (id: string, status: string, deliveryCost?: number, restock?: boolean) =>
   api.put(`/orders/admin/${id}`, { status, restock, ...(deliveryCost !== undefined ? { deliveryCost } : {}) });
 export const updateOrderDeliveryCost = (id: string, deliveryCost: number) =>
@@ -54,7 +54,7 @@ export const updateCoupon = (id: string, payload: Record<string, unknown>) => ap
 export const deleteCoupon = (id: string) => api.delete(`/coupons/admin/${id}`);
 
 // ── Gallery ─────────────────────────────────────────────────────────────────
-export const fetchGallery = () => api.get('/gallery').then(r => r.data.data ?? []);
+export const fetchGallery = (cursor?: string) => api.get('/gallery', { params: { cursor } }).then(r => r.data);
 export const uploadImage = (formData: FormData) =>
   api.post('/gallery', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 export const deleteGalleryImage = (id: string) => api.delete(`/gallery/${id}`);

@@ -243,17 +243,18 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
   return saved
 }
 
-export const getAllOrders = async (): Promise<iOrder[]> => {
-  return await OrderModel.find({ deleted: { $ne: true } }).sort({ createdAt: -1 })
-}
-
-export const getOrdersRange = async (range: Range): Promise<iOrder[]> => {
-  const start = argToUTC(getRangeStartDate(range));
-
-  const filter: any = { $gte: start };
-  if (range === 'ayer') filter.$lt = argToUTC(getRangeStartDate('hoy'));
-
-  return await OrderModel.find({ deleted: { $ne: true }, createdAt: filter }).lean().sort({ createdAt: -1 });
+export async function listOrders(page: number, status?: OrderStatus, range?: Range) {
+  const dates = range && {
+    $gte: argToUTC(getRangeStartDate(range)),
+    ...(range === 'ayer' ? { $lt: argToUTC(getRangeStartDate('hoy')) } : {}),
+  }
+  const filter = { deleted: { $ne: true }, ...(dates ? { createdAt: dates } : {}) }
+  const [rows, groups] = await Promise.all([
+    OrderModel.find({ ...filter, ...(status ? { status } : {}) })
+      .sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 25).limit(26).lean(),
+    OrderModel.aggregate([{ $match: filter }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+  ])
+  return { data: rows.slice(0, 25), hasMore: rows.length > 25, counts: Object.fromEntries(groups.map(g => [g._id, g.count])) }
 }
 
 // Reemplazar la función update en orders.service.ts

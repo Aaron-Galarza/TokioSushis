@@ -86,6 +86,11 @@ export function OrdersTab({ hook, menu }: { hook: OrdersHook; menu: MenuHook }) 
         onDelete={id => act(id)}
         onRefresh={hook.reload}
       />
+      {(hook.page > 1 || hook.hasMore) && <nav aria-label="Páginas de pedidos" className="mt-3 flex items-center justify-between">
+        <button disabled={hook.page === 1} onClick={() => hook.setPage(hook.page - 1)}>Anterior</button>
+        <span>Página {hook.page}</span>
+        <button disabled={!hook.hasMore} onClick={() => hook.setPage(hook.page + 1)}>Siguiente</button>
+      </nav>}
     </AdminCard>
   );
 }

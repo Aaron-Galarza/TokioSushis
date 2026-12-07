@@ -4,7 +4,7 @@ import { AdminCard } from './ui/AdminCard';
 import { useAdminGallery } from '../hooks/useAdminGallery';
 
 export function GalleryTab() {
-  const { images, uploading, copiedId, fileRef, reload, handleUpload, remove, copyUrl } = useAdminGallery();
+  const { cursor, loading, failed, images, uploading, copiedId, fileRef, reload, handleUpload, remove, copyUrl } = useAdminGallery();
 
   useEffect(() => { reload(); }, [reload]);
 
@@ -51,6 +51,8 @@ export function GalleryTab() {
             </div>
           </div>
         )}
+      {failed && <p role="alert">No se pudo cargar la galería. <button onClick={() => reload(cursor ?? undefined)}>Reintentar</button></p>}
+      {cursor && <button disabled={loading} onClick={() => reload(cursor)} className="mt-3 text-primary">Cargar más imágenes</button>}
     </AdminCard>
   );
 }

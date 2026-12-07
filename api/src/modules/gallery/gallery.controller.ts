@@ -40,8 +40,10 @@ export const upload = async (req: Request, res: Response, next: NextFunction) =>
 
 export const list = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const images = await GalleryService.getGalleryImages();
-    res.status(200).json({ success: true, data: images });
+    const cursor = req.query.cursor;
+    if (cursor !== undefined && (typeof cursor !== 'string' || !cursor || cursor.length > 1024)) throw new AppError(400, 'Cursor inválido');
+    const page = await GalleryService.getGalleryImages(cursor);
+    res.json({ success: true, ...page });
   } catch (error) {
     next(error);
   }

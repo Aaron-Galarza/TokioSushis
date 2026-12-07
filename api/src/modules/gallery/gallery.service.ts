@@ -33,15 +33,16 @@ export const uploadImage = async (fileBuffer: Buffer, originalName: string): Pro
   });
 };
 
-export const getGalleryImages = async () => {
+export const getGalleryImages = async (cursor?: string) => {
   try {
     ensureConfig();
     const response = await cloudinary.api.resources({
       type: 'upload',
       prefix: `${FOLDER_NAME}/`,
-      max_results: 100
+      next_cursor: cursor,
+      max_results: 50
     });
-    if (!response.resources) return [];
+
     const images = response.resources.map((resource: any) => ({
       id: resource.public_id.split('/').pop(), // nombre sin carpeta → usado como ID
       name: resource.public_id.split('/').pop(),
@@ -49,7 +50,7 @@ export const getGalleryImages = async () => {
       createdAt: resource.created_at,
       bytes: resource.bytes
     }));
-    return images.sort((a: any, b: any) => a.name.localeCompare(b.name));
+    return { data: images, nextCursor: response.next_cursor ?? null };
   } catch (error: any) {
     console.error("❌ ERROR EN LISTADO CLOUDINARY:", error);
     throw new AppError(500, `Error al listar la galería: ${error.message}`);

@@ -22,17 +22,18 @@ export const createOrder = async (req: Request, res: Response) => {
   }
 }
 
-export const getAllOrders = asyncHandler(async (req: Request, res: Response) => {
-  const orders = await OrderService.getAllOrders()
-  return sendSucces(res, orders, 200)
+const list = (byRange: boolean) => asyncHandler(async (req: Request, res: Response) => {
+  const { page = '1', status } = req.query
+  if (typeof page !== 'string' || !/^[1-9]\d{0,5}$/.test(page)) return sendError(res, 'Página inválida', 400)
+  if (status !== undefined && !validOrderStatus.includes(status as OrderStatus)) return sendError(res, 'Estado inválido', 400)
+  const range = byRange ? (req.query.range ?? 'hoy') as Range : undefined
+  if (byRange && !VALID_RANGES.includes(range as Range)) return sendError(res, 'Rango inválido', 400)
+  const result = await OrderService.listOrders(Number(page), status as OrderStatus | undefined, range)
+  return res.json({ success: true, ...result })
 })
 
-export const getOrdersRange = asyncHandler(async (req: Request, res: Response) => {
-  const rango = (req.query.range as string) || 'hoy';
-  if (!VALID_RANGES.includes(rango as Range)) return sendError(res, 'Rango inválido', 400)
-  const orders = await OrderService.getOrdersRange(rango as Range)
-  return sendSucces(res, orders, 200)
-})
+export const getAllOrders = list(false)
+export const getOrdersRange = list(true)
 
 export const updateStatusOrder = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string
