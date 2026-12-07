@@ -65,7 +65,7 @@ export function OverviewTab() {
         ) : a && (
           <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-2 sm:gap-3">
             {[
-              { icon: TrendingUp,  label: 'Ventas Totales', value: `$${(a.total ?? 0).toLocaleString('es-AR')}` },
+              { icon: TrendingUp,  label: 'Ventas (Sin Costo Envio)', value: `$${(a.total ?? 0).toLocaleString('es-AR')}` },
               { icon: Bike,        label: 'Envíos Totales', value: `$${(a.deliveryTotal ?? 0).toLocaleString('es-AR')}` },
               { icon: DollarSign,  label: 'Efectivo',       value: `$${(a.efectivo ?? 0).toLocaleString('es-AR')}` },
               { icon: CreditCard,  label: 'Débito',         value: `$${(a.debito ?? 0).toLocaleString('es-AR')}` },
