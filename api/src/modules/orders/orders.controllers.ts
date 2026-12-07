@@ -34,7 +34,8 @@ export const getOrdersRange = asyncHandler(async (req: Request, res: Response) =
 
 export const updateStatusOrder = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string
-  const { status, deliveryCost } = req.body
+  const { status, deliveryCost, restock } = req.body ?? {}
+  if (restock !== undefined && (typeof restock !== 'boolean' || status !== 'cancelled')) return sendError(res, 'Decisión de stock inválida', 400)
 
   // Validar status si viene
   if (status !== undefined && !validOrderStatus.includes(status as OrderStatus)) {
@@ -46,7 +47,7 @@ export const updateStatusOrder = asyncHandler(async (req: Request, res: Response
     return sendError(res, 'Costo de envÃ­o invÃ¡lido', 400)
   }
 
-  const order = await OrderService.update(id, status, deliveryCost)
+  const order = await OrderService.update(id, status, deliveryCost, restock)
   if (!order) return sendError(res, 'Pedido no encontrado', 404)
 
   if (status) getIO().to('admins').emit('order-updated', { id, status })
@@ -56,7 +57,9 @@ export const updateStatusOrder = asyncHandler(async (req: Request, res: Response
 export const deleteOrder = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string
 
-  const order = await OrderService.softDelete(id)
+  const restock = req.body?.restock
+  if (restock !== undefined && typeof restock !== 'boolean') return sendError(res, 'Decisión de stock inválida', 400)
+  const order = await OrderService.softDelete(id, restock)
   if (!order) return sendError(res, 'Pedido no encontrado', 404)
 
   getIO().to('admins').emit('order-deleted', { id: order._id })

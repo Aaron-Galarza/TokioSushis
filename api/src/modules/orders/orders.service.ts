@@ -19,14 +19,20 @@ const applyCreditSurcharge = (baseTotal: number, paymentMethod: string): { total
   return { total: baseTotal + surcharge, surcharge }
 }
 
-const restoreStock = async (items: iCartItem[], session: ClientSession): Promise<void> => {
+const restoreStock = async (order: iOrder, choice: boolean | undefined, session: ClientSession) => {
+  const items = order.items.filter(item => (item.stockDebited ?? 0) > 0)
+  if (order.stockRestored || !items.length) return false
+  if (choice === undefined) throw new AppError(409, 'Indicá si querés reponer el stock del pedido')
+  if (!choice) return false
   for (const item of items) {
-    await ProductModel.updateOne(
-      { _id: item.productId, controlStock: true },
-      { $inc: { stock: item.quantity } },
+    const result = await ProductModel.updateOne(
+      { _id: item.productId },
+      { $inc: { stock: item.stockDebited! } },
       { session }
     )
+    if (!result.matchedCount) throw new AppError(409, 'No se pudo reponer un producto eliminado')
   }
+  return true
 }
 
 export const createOrder = async (orderData: any): Promise<iOrder> => {
@@ -91,6 +97,7 @@ export const createOrder = async (orderData: any): Promise<iOrder> => {
       }
  
       return {
+        stockDebited: product.controlStock ? item.quantity : 0,
         productId: item.productId,
         title:     product.title,
         price:     product.price,
@@ -221,17 +228,25 @@ export const getOrdersRange = async (range: Range): Promise<iOrder[]> => {
 export const update = async (
   id: string,
   newStatus: OrderStatus,
-  newDeliveryCost?: number   
+  newDeliveryCost?: number,
+  restock?: boolean
 ): Promise<iOrder | null> => {
   return mongoose.connection.transaction(async session => {
     const oldOrder = await OrderModel.findById(id).session(session);
     if (!oldOrder || oldOrder.deleted) return null;
 
     const oldStatus = oldOrder.status;
-    if (oldStatus === 'cancelled' && newStatus && newStatus !== 'cancelled') {
-      throw new AppError(409, 'Un pedido cancelado no puede reabrirse')
+    const next: Partial<Record<OrderStatus, OrderStatus>> = {
+      pending: 'in-preparation', 'in-preparation': 'ready', ready: 'delivered',
     }
-    const updateData: Record<string, number | OrderStatus> = {};
+    if (newStatus && newStatus !== oldStatus && next[oldStatus] !== newStatus &&
+        !(newStatus === 'cancelled' && next[oldStatus])) {
+      throw new AppError(409, 'Transición de pedido no permitida')
+    }
+    const updateData: Record<string, number | OrderStatus | boolean> = {};
+    if (newStatus === 'cancelled' && oldStatus !== 'cancelled') {
+      updateData.stockRestored = await restoreStock(oldOrder, restock, session)
+    }
     if (newStatus !== undefined) updateData.status = newStatus;
 
     if (newDeliveryCost !== undefined) {
@@ -256,15 +271,13 @@ export const update = async (
     if (nextStatus === 'delivered' && (oldStatus !== 'delivered' || totalChanged)) {
       await updateAnalyticsOnDelivery(updatedOrder, session);
     }
-    if (newStatus && oldStatus !== 'cancelled' && newStatus === 'cancelled') {
-      await restoreStock(oldOrder.items, session);
-    }
+
 
     return updatedOrder;
   });
 };
 
-export const softDelete = async (id: string): Promise<iOrder | null> => {
+export const softDelete = async (id: string, restock?: boolean): Promise<iOrder | null> => {
   return mongoose.connection.transaction(async session => {
     const order = await OrderModel.findById(id).session(session);
     if (!order || order.deleted) return order;
@@ -272,9 +285,7 @@ export const softDelete = async (id: string): Promise<iOrder | null> => {
     if (order.status === 'delivered') {
       await revertAnalyticsOnDelivery(order, session);
     }
-    if (order.status !== 'cancelled') {
-      await restoreStock(order.items, session);
-    }
+    if (await restoreStock(order, restock, session)) order.stockRestored = true;
 
     order.deleted = true;
     return order.save({ session });

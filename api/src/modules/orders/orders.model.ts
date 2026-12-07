@@ -21,6 +21,7 @@ export interface iCartItem {
     grupoId: string; grupoNombre: string; ingredienteId: string;
     ingredienteNombre: string; precio: number; cantidad: number;
   }>;
+  stockDebited?: number;
   precioIngredientes?: number;
 }
 
@@ -60,6 +61,7 @@ export interface iOrder extends Document {
   };
   total: number;
   status: OrderStatus;
+  stockRestored: boolean;
   deleted: boolean;
   createdAt: Date;
 }
@@ -79,6 +81,7 @@ const CartItemSchema = new Schema<iCartItem>({
   quantity: { type: Number, required: true, min: 1 },
   addons: { type: [CartAddonSchema], default: [] },
   ingredientes: { type: [CartIngredientSchema], default: [] },
+  stockDebited: { type: Number, min: 0 },
   precioIngredientes: { type: Number, default: 0, min: 0 },
 }, { _id: false });
 
@@ -114,6 +117,7 @@ const OrderSchema = new Schema<iOrder>({
   },
   total: { type: Number, required: true, min: 0 },
   status: { type: String, enum: validOrderStatus, default: 'pending' },
+  stockRestored: { type: Boolean, default: false },
   deleted: { type: Boolean, default: false },
 }, { timestamps: true });
 
