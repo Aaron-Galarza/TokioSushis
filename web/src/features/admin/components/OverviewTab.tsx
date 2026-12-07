@@ -65,7 +65,7 @@ export function OverviewTab() {
         ) : a && (
           <div><p className="mb-2 text-xs text-white/65">Los importes por medio de pago incluyen el envío.</p><div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-2 sm:gap-3">
             {[
-              { icon: TrendingUp,  label: 'Ventas sin envío', value: `$${(a.total ?? 0).toLocaleString('es-AR')}` },
+              { icon: TrendingUp,  label: 'Ventas (Sin Costo Envio)', value: `$${(a.total ?? 0).toLocaleString('es-AR')}` },
               { icon: Bike,        label: 'Envíos cobrados', value: `$${(a.deliveryTotal ?? 0).toLocaleString('es-AR')}` },
               { icon: DollarSign,  label: 'Efectivo',       value: `$${(a.efectivo ?? 0).toLocaleString('es-AR')}` },
               { icon: CreditCard,  label: 'Débito',         value: `$${(a.debito ?? 0).toLocaleString('es-AR')}` },
@@ -81,7 +81,7 @@ export function OverviewTab() {
               >
                 <div className="flex items-center gap-1.5">
                   <Icon className="w-3.5 h-3.5 shrink-0 text-primary" />
-                  <span className="text-white/30 text-xs truncate">{label}</span>
+                  <span className="text-white/50 text-xs">{label}</span>
                 </div>
                 <p className="text-sm font-semibold truncate text-primary">{value}</p>
               </div>
