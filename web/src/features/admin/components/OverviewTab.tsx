@@ -24,7 +24,7 @@ const ALL_STATUSES: OrderStatusKey[] = ['pending', 'in-preparation', 'ready', 'd
 
 export function OverviewTab() {
   const overview   = useAdminOverview();
-  const ordersHook = useAdminOrders();
+  const ordersHook = useAdminOrders(true);
   const coupons    = useAdminCoupons();
   const menu       = useAdminMenu();
   const [emergency, setEmergency] = useState(false);
@@ -63,10 +63,10 @@ export function OverviewTab() {
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
           </div>
         ) : a && (
-          <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-2 sm:gap-3">
+          <div><p className="mb-2 text-xs text-white/65">Los importes por medio de pago incluyen el envío.</p><div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-2 sm:gap-3">
             {[
-              { icon: TrendingUp,  label: 'Ventas Totales', value: `$${(a.total ?? 0).toLocaleString('es-AR')}` },
-              { icon: Bike,        label: 'Envíos Totales', value: `$${(a.deliveryTotal ?? 0).toLocaleString('es-AR')}` },
+              { icon: TrendingUp,  label: 'Ventas sin envío', value: `$${(a.total ?? 0).toLocaleString('es-AR')}` },
+              { icon: Bike,        label: 'Envíos cobrados', value: `$${(a.deliveryTotal ?? 0).toLocaleString('es-AR')}` },
               { icon: DollarSign,  label: 'Efectivo',       value: `$${(a.efectivo ?? 0).toLocaleString('es-AR')}` },
               { icon: CreditCard,  label: 'Débito',         value: `$${(a.debito ?? 0).toLocaleString('es-AR')}` },
               { icon: CreditCard,  label: 'Crédito',        value: `$${(a.credito ?? 0).toLocaleString('es-AR')}` },
@@ -86,6 +86,7 @@ export function OverviewTab() {
                 <p className="text-sm font-semibold truncate text-primary">{value}</p>
               </div>
             ))}
+          </div>
           </div>
         )}
       </section>
