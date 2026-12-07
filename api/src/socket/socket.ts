@@ -38,6 +38,18 @@ export const initSocket = (httpServer: HttpServer): void => {
 }
 
 // Usado en los controllers para emitir eventos
+export const notifyAdmins = async (event: string, payload: unknown) => {
+  if (!io) return
+  for (const socket of io.sockets.sockets.values()) {
+    try {
+      if (await validateAdminToken(socket.handshake.auth.token)) socket.emit(event, payload)
+      else socket.disconnect(true)
+    } catch {
+      socket.disconnect(true)
+    }
+  }
+}
+
 export const getIO = (): Server => {
   if (!io) throw new Error('Socket.io no fue inicializado')
   return io

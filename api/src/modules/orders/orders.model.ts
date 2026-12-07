@@ -49,6 +49,7 @@ export interface iOrder extends Document {
   subtotal: number;
   deliveryType: 'pickup' | 'delivery';
   paymentMethod: PaymentMethod;
+  deliveryPending?: boolean;
   deliveryCost: number;
   surcharge: number; // NUEVO: Monto exacto del recargo por tarjeta de crédito
   delivery?: {
@@ -61,6 +62,7 @@ export interface iOrder extends Document {
   };
   total: number;
   status: OrderStatus;
+  requestDigest?: string;
   stockRestored: boolean;
   deleted: boolean;
   createdAt: Date;
@@ -105,6 +107,7 @@ const OrderSchema = new Schema<iOrder>({
   subtotal: { type: Number, required: true, min: 0 },
   deliveryType: { type: String, enum: ['pickup', 'delivery'], required: true },
   paymentMethod: { type: String, enum: validPaymentMethods, required: true },
+  deliveryPending: { type: Boolean },
   deliveryCost: { type: Number, default: 0, min: 0 },
   surcharge: { type: Number, default: 0, min: 0 }, // NUEVO: Guardamos el recargo en la BD
   delivery: {
@@ -117,6 +120,7 @@ const OrderSchema = new Schema<iOrder>({
   },
   total: { type: Number, required: true, min: 0 },
   status: { type: String, enum: validOrderStatus, default: 'pending' },
+  requestDigest: { type: String, select: false },
   stockRestored: { type: Boolean, default: false },
   deleted: { type: Boolean, default: false },
 }, { timestamps: true });

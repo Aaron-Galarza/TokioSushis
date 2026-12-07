@@ -37,7 +37,7 @@ test('acepta números de otras provincias y países sin listas de códigos de á
 
 const payload = (phone: string, phoneConfirmation?: string) => ({
   customer: { name: 'Prueba', phone, ...(phoneConfirmation === undefined ? {} : { phoneConfirmation }) },
-  items: [{ productId: 'producto-prueba', quantity: 1 }],
+  items: [{ productId: '0123456789abcdef01234567', quantity: 1 }],
   deliveryType: 'pickup', paymentMethod: 'cash',
 });
 

@@ -7,7 +7,11 @@ import { createOrderSchema } from './orders.schema';
 
 const router = Router();
 
-router.post('/', ordersLimiter, validate(createOrderSchema), OrderController.createOrder);
+router.post('/', ordersLimiter, (req, res, next) => {
+  if (req.body?.customer?.phoneConfirmation !== undefined) return next();
+  if (req.get('authorization')) return isAdmin(req, res, next);
+  return res.status(400).json({ success: false, error: 'Confirmá el teléfono del pedido' });
+}, validate(createOrderSchema), OrderController.createOrder);
 router.put('/admin/:id', isAdmin, OrderController.updateStatusOrder)
 router.get('/admin', isAdmin, OrderController.getAllOrders);
 router.get('/admin/range', isAdmin, OrderController.getOrdersRange);

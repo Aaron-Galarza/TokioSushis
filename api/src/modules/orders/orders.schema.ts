@@ -11,7 +11,7 @@ const phoneSchema = z.string().max(40).transform((value, ctx) => {
 });
 
 const CartAddonSchema = z.object({
-  addonId: z.string().min(1, 'El ID del adicional es requerido'),
+  addonId: z.string().regex(/^[a-f0-9]{24}$/i),
   quantity: z.number({ message: 'La cantidad del adicional debe ser un numero' })
     .int()
     .min(1, 'La cantidad del adicional debe ser al menos 1')
@@ -19,16 +19,16 @@ const CartAddonSchema = z.object({
 });
 
 const CartItemSchema = z.object({
-  productId: z.string().min(1, 'El ID del producto es requerido'),
+  productId: z.string().regex(/^[a-f0-9]{24}$/i),
   quantity: z.number({ message: 'La cantidad debe ser un numero' })
     .int()
-    .min(1, 'La cantidad debe ser al menos 1'),
-  addons: z.array(CartAddonSchema).optional(),
+    .min(1, 'La cantidad debe ser al menos 1').max(999),
+  addons: z.array(CartAddonSchema).max(50).optional(),
   ingredientes: z.array(z.object({
     grupoId: z.string().regex(/^[a-f\d]{24}$/i),
     ingredienteId: z.string().regex(/^[a-f\d]{24}$/i),
     cantidad: z.number().int().min(1).optional(),
-  })).optional(),
+  })).max(100).optional(),
 });
 
 const CoordinatesSchema = z.object({
@@ -37,6 +37,7 @@ const CoordinatesSchema = z.object({
 });
 
 export const createOrderSchema = z.object({
+  requestId: z.uuidv4().optional(),
   customer: z.object({
     name: z.string().min(1, 'El nombre del cliente es obligatorio'),
     phone: phoneSchema,
@@ -48,7 +49,7 @@ export const createOrderSchema = z.object({
       ctx.addIssue({ code: 'custom', message: 'Los teléfonos no coinciden', path: ['phoneConfirmation'] });
     }
   }).transform(({ phoneConfirmation: _confirmation, ...customer }) => customer),
-  items: z.array(CartItemSchema).min(1, 'El carrito no puede estar vacio'),
+  items: z.array(CartItemSchema).max(100).min(1, 'El carrito no puede estar vacio'),
   deliveryType: z.enum(['pickup', 'delivery'], {
     message: 'Tipo de entrega invalido. Opciones: pickup, delivery',
   }),

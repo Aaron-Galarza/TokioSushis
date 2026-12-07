@@ -8,7 +8,9 @@ import { calculateDelivery } from '../delivery/delivery.service'
 import { AppError } from '../../utils/AppError'
 import { argToUTC } from '../../utils/Timezone'
 import { Range, getRangeStartDate } from '../../utils/dateRange'
+import { createHash } from 'node:crypto'
 import mongoose, { type ClientSession } from 'mongoose'
+import { CategoriaModel } from '../categorias/categorias.model'
 import { ProductModel } from '../productos/products.model'
 import { resolveProductConfiguration } from '../productos/productConfig.resolver'
 import { validateProductConfiguration } from '../productos/productOptions.service'
@@ -22,7 +24,7 @@ const applyCreditSurcharge = (baseTotal: number, paymentMethod: string): { total
 const restoreStock = async (order: iOrder, choice: boolean | undefined, session: ClientSession) => {
   const items = order.items.filter(item => (item.stockDebited ?? 0) > 0)
   if (order.stockRestored || !items.length) return false
-  if (choice === undefined) throw new AppError(409, 'Indic� si quer�s reponer el stock del pedido')
+  if (choice === undefined) throw new AppError(409, 'Indicá si querés reponer el stock del pedido')
   if (!choice) return false
   for (const item of items) {
     const result = await ProductModel.updateOne(
@@ -35,7 +37,31 @@ const restoreStock = async (order: iOrder, choice: boolean | undefined, session:
   return true
 }
 
-export const createOrder = async (orderData: any): Promise<iOrder> => {
+export const createOrder = async (orderData: any) => {
+  const id = orderData.requestId && createHash('sha256').update(orderData.requestId).digest('hex').slice(0, 24)
+  const digest = id && createHash('sha256').update(JSON.stringify(orderData)).digest('hex')
+  async function previous() {
+    const order = await OrderModel.findById(id).select('+requestDigest')
+    if (order && order.requestDigest !== digest) throw new AppError(409, 'La confirmación corresponde a otro pedido')
+    return order
+  }
+  if (id) {
+    const order = await previous()
+    if (order) return { order, created: false }
+  }
+  try {
+    const order = await saveOrder(orderData, id ? { _id: id, requestDigest: digest } : {})
+    return { order, created: true }
+  } catch (error) {
+    if (id) {
+      const order = await previous()
+      if (order) return { order, created: false }
+    }
+    throw error
+  }
+}
+
+const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest?: string }): Promise<iOrder> => {
   const stockRequirements = new Map<string, { title: string; quantity: number }>()
  
   const storeStatus = await checkStoreStatus()
@@ -51,6 +77,8 @@ export const createOrder = async (orderData: any): Promise<iOrder> => {
       const product = await ProductService.viewById(item.productId)
       if (!product) throw new AppError(404, `Producto ${item.productId} no encontrado`)
       if (!product.active) throw new AppError(400, `El producto "${product.title}" no está disponible`)
+
+      if (mongoose.isObjectIdOrHexString(product.category) && !await CategoriaModel.exists({ _id: product.category, active: true })) throw new AppError(400, 'La categoría no está disponible')
 
       const detailed = product.tipoProducto === 'configurable'
         ? await ProductService.viewDetailed(item.productId) : null
@@ -144,6 +172,7 @@ export const createOrder = async (orderData: any): Promise<iOrder> => {
     total = subTotal - discountAmount
   }
 
+  let deliveryPending = false
   let deliveryCost = 0
   let delivery = orderData.delivery
 
@@ -158,12 +187,14 @@ export const createOrder = async (orderData: any): Promise<iOrder> => {
 
     const hasCoordinates = typeof coordinates?.lat === 'number' && typeof coordinates?.lng === 'number'
 
+    deliveryPending = true
     if (hasCoordinates) {
       try {
         const deliveryCalculation = await calculateDelivery(coordinates.lat, coordinates.lng)
         deliveryCost = deliveryCalculation.deliveryCost
         delivery.distanceKm = deliveryCalculation.distanceKm
         total += deliveryCost
+        deliveryPending = false
       } catch (error) {
         // 📦 Mapbox no pudo calcular la ruta: el pedido se crea igual y el costo se coordina por WhatsApp
         console.error('[DELIVERY_CALC_ERROR]', error)
@@ -177,6 +208,7 @@ export const createOrder = async (orderData: any): Promise<iOrder> => {
   const surcharge = surchargeResult.surcharge
 
   const orderPayload = {
+    ...identity,
     customer:      orderData.customer,
     items,
     deliveryType:  orderData.deliveryType,
@@ -187,6 +219,7 @@ export const createOrder = async (orderData: any): Promise<iOrder> => {
     discountAmount,
     subtotal:      subTotal,
     deliveryCost,
+    deliveryPending,
     surcharge, // NUEVO: Guardamos el recargo aplicado
     delivery,
     total:         Math.max(0, total),
@@ -241,7 +274,7 @@ export const update = async (
     }
     if (newStatus && newStatus !== oldStatus && next[oldStatus] !== newStatus &&
         !(newStatus === 'cancelled' && next[oldStatus])) {
-      throw new AppError(409, 'Transici�n de pedido no permitida')
+      throw new AppError(409, 'Transición de pedido no permitida')
     }
     const updateData: Record<string, number | OrderStatus | boolean> = {};
     if (newStatus === 'cancelled' && oldStatus !== 'cancelled') {
@@ -250,6 +283,8 @@ export const update = async (
     if (newStatus !== undefined) updateData.status = newStatus;
 
     if (newDeliveryCost !== undefined) {
+      if (oldOrder.deliveryType !== 'delivery') throw new AppError(400, 'El retiro no admite costo de envío')
+      updateData.deliveryPending = false
       updateData.deliveryCost = newDeliveryCost;
       const discount = oldOrder.discountAmount ?? (oldOrder.subtotal * oldOrder.discountPercent) / 100;
       const baseTotal = oldOrder.subtotal - discount + newDeliveryCost;

@@ -2,16 +2,17 @@ import { Request, Response } from 'express'
 import * as OrderService from './orders.service'
 import { sendError, sendSucces } from '../../utils/response'
 import { validOrderStatus, OrderStatus } from './orders.model'
-import { getIO } from '../../socket/socket'
+import { notifyAdmins } from '../../socket/socket'
 import { AppError, friendlyAppErrorMessage } from '../../utils/AppError'
-import { Range } from '../../utils/dateRange'
+import { VALID_RANGES, Range } from '../../utils/dateRange'
 import { asyncHandler } from '../../utils/asyncHandler'
 
 export const createOrder = async (req: Request, res: Response) => {
   try {
-    const order = await OrderService.createOrder(req.body)
-    getIO().to('admins').emit('new-order', order)
-    return sendSucces(res, order, 201)
+    const { order, created } = await OrderService.createOrder(req.body)
+    const { requestDigest, ...publicOrder } = order.toObject()
+    if (created) void notifyAdmins('new-order', publicOrder)
+    return sendSucces(res, publicOrder, created ? 201 : 200)
   } catch (error: unknown) {
     if (error instanceof AppError) {
       return sendError(res, friendlyAppErrorMessage(error), error.statusCode)
@@ -28,6 +29,7 @@ export const getAllOrders = asyncHandler(async (req: Request, res: Response) => 
 
 export const getOrdersRange = asyncHandler(async (req: Request, res: Response) => {
   const rango = (req.query.range as string) || 'hoy';
+  if (!VALID_RANGES.includes(rango as Range)) return sendError(res, 'Rango inválido', 400)
   const orders = await OrderService.getOrdersRange(rango as Range)
   return sendSucces(res, orders, 200)
 })
@@ -35,7 +37,7 @@ export const getOrdersRange = asyncHandler(async (req: Request, res: Response) =
 export const updateStatusOrder = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string
   const { status, deliveryCost, restock } = req.body ?? {}
-  if (restock !== undefined && (typeof restock !== 'boolean' || status !== 'cancelled')) return sendError(res, 'Decisi�n de stock inv�lida', 400)
+  if (restock !== undefined && (typeof restock !== 'boolean' || status !== 'cancelled')) return sendError(res, 'Decisión de stock inválida', 400)
 
   // Validar status si viene
   if (status !== undefined && !validOrderStatus.includes(status as OrderStatus)) {
@@ -50,7 +52,7 @@ export const updateStatusOrder = asyncHandler(async (req: Request, res: Response
   const order = await OrderService.update(id, status, deliveryCost, restock)
   if (!order) return sendError(res, 'Pedido no encontrado', 404)
 
-  if (status) getIO().to('admins').emit('order-updated', { id, status })
+  if (status) void notifyAdmins('order-updated', { id, status })
   return sendSucces(res, order, 200)
 })
 
@@ -58,10 +60,10 @@ export const deleteOrder = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string
 
   const restock = req.body?.restock
-  if (restock !== undefined && typeof restock !== 'boolean') return sendError(res, 'Decisi�n de stock inv�lida', 400)
+  if (restock !== undefined && typeof restock !== 'boolean') return sendError(res, 'Decisión de stock inválida', 400)
   const order = await OrderService.softDelete(id, restock)
   if (!order) return sendError(res, 'Pedido no encontrado', 404)
 
-  getIO().to('admins').emit('order-deleted', { id: order._id })
+  void notifyAdmins('order-deleted', { id: order._id })
   return sendSucces(res, order, 200)
 })

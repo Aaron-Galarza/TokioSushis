@@ -37,7 +37,7 @@ export const calculateDistanceKm = async (clientLat: number, clientLng: number):
 
   let response: Response;
   try {
-    response = await fetch(url.toString()); // Forzamos el parseo a string limpio
+    response = await fetch(url.toString(), { signal: AbortSignal.timeout(8000) }); // Forzamos el parseo a string limpio
   } catch (error) {
     throw new AppError(503, 'No se pudo consultar el servicio de mapas');
   }
