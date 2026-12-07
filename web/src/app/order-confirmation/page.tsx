@@ -7,6 +7,7 @@ import { formatPrice } from '@/lib/format';
 import { TRANSFER_INFO } from '@/constants/admin';
 
 interface OrderSnapshot {
+  deliveryPending?: boolean;
   orderNumber?: number;
   customerName: string;
   deliveryType: 'pickup' | 'delivery';
@@ -46,7 +47,7 @@ export default function OrderConfirmationPage() {
     try {
       const parsed = JSON.parse(raw);
       setOrder(parsed);
-      sessionStorage.removeItem('order_confirmation');
+
     } catch {
       setNotFound(true);
     }
@@ -229,7 +230,7 @@ export default function OrderConfirmationPage() {
             {isDelivery && (
               <div className="flex justify-between text-xs text-white/40">
                 <span>Costo de envío</span>
-                <span>{formatPrice(orderDeliveryCost)}</span>
+                <span>{order.deliveryPending ? "A coordinar" : formatPrice(orderDeliveryCost)}</span>
               </div>
             )}
 

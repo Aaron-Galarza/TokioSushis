@@ -13,9 +13,10 @@ import { ProductConfigurator } from '@/features/menu/components/ProductConfigura
 interface CartItemCardProps {
   item: CartItem;
   index: number;
+  isOpen: boolean;
 }
 
-export const CartItemCard = ({ item, index }: CartItemCardProps) => {
+export const CartItemCard = ({ item, index, isOpen }: CartItemCardProps) => {
   const updateQuantity  = useCartStore(s => s.updateQuantity);
   const removeItem      = useCartStore(s => s.removeItem);
   const updateItemAddon = useCartStore(s => s.updateItemAddon);
@@ -67,15 +68,15 @@ export const CartItemCard = ({ item, index }: CartItemCardProps) => {
         {(item.ingredientes ?? []).map(ingredient => <p key={`${ingredient.grupoId}-${ingredient.ingredienteId}`}>
           {ingredient.grupoNombre}: {ingredient.cantidad}× {ingredient.ingredienteNombre} {ingredient.precio ? `(+${formatPrice(ingredient.precio * ingredient.cantidad)})` : ''}
         </p>)}
-        <button onClick={() => setEditingIngredients(true)} className="mt-1 font-semibold text-primary">Editar ingredientes</button>
+        <button disabled={!isOpen} onClick={() => setEditingIngredients(true)} className="mt-1 font-semibold text-primary">Editar ingredientes</button>
       </div>}
 
       <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
-        <Stepper value={quantity} onIncrease={handleIncrease} onDecrease={handleDecrease} minValue={0} size="sm" />
+        <fieldset disabled={!isOpen}><Stepper value={quantity} onIncrease={handleIncrease} onDecrease={handleDecrease} minValue={0} size="sm" /></fieldset>
         <span className="text-xl font-black text-white tracking-tight">{formatPrice(itemTotal)}</span>
       </div>
 
-      {availableAddons.length > 0 && (
+      {isOpen && availableAddons.length > 0 && (
         <button
           onClick={() => setShowExtras(!showExtras)}
           className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/5 bg-white/5 py-2 text-xs font-semibold text-white/60 hover:bg-white/10 hover:text-white/90 transition-all"
@@ -85,14 +86,14 @@ export const CartItemCard = ({ item, index }: CartItemCardProps) => {
         </button>
       )}
 
-      {showExtras && (
+      {isOpen && showExtras && (
         <CartItemExtrasPanel
           availableAddons={availableAddons}
           getAddonQty={getAddonQty}
           onAddonChange={(addon: Addon, delta: number) => updateItemAddon(index, addon, delta)}
         />
       )}
-      {editingIngredients && <ProductConfigurator product={product} initial={item.ingredientes} onClose={() => setEditingIngredients(false)} onConfirm={(ingredients, detail) => { updateItemIngredients(index, ingredients, { ...detail, addons: product.addons }); setEditingIngredients(false); }} />}
+      {isOpen && editingIngredients && <ProductConfigurator product={product} initial={item.ingredientes} onClose={() => setEditingIngredients(false)} onConfirm={(ingredients, detail) => { updateItemIngredients(index, ingredients, { ...detail, addons: product.addons }); setEditingIngredients(false); }} />}
     </div>
   );
 };

@@ -76,7 +76,7 @@ export const ProductCard = ({ product, isStoreOpen }: ProductCardProps) => {
           {isOutOfStock ? <PackageX className="h-3.5 w-3.5" /> : <Plus className="h-4 w-4" />}
         </button>
       </div>
-      {configuring && <ProductConfigurator product={product} onClose={() => setConfiguring(false)} onConfirm={(ingredients, detail) => { addItem({ ...detail, addons: product.addons }, 1, [], ingredients); setConfiguring(false); }} />}
+      {configuring && !isButtonDisabled && <ProductConfigurator product={product} onClose={() => setConfiguring(false)} onConfirm={(ingredients, detail) => { addItem({ ...detail, addons: product.addons }, 1, [], ingredients); setConfiguring(false); }} />}
     </article>
   );
 };

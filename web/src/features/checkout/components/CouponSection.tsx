@@ -16,7 +16,7 @@ export function CouponSection({ couponCode, couponLoading, couponError, appliedC
   return (
     <div className="bg-[#161616] border border-white/10 rounded-2xl p-4 flex flex-col gap-2">
       <div className="flex gap-2">
-        <input type="text" placeholder="Código de cupón" value={couponCode} onChange={e => onInput(e.target.value)}
+        <input disabled={couponLoading} type="text" placeholder="Código de cupón" value={couponCode} onChange={e => onInput(e.target.value)}
           className="flex-1 bg-[#0A0A0A] border border-white/10 rounded-xl px-3 py-2.5 text-white placeholder-white/30 text-sm" />
         <button onClick={onApply} disabled={couponLoading || !couponCode.trim()}
           className="bg-primary/20 border border-primary/30 text-primary font-bold px-4 rounded-xl text-sm hover:bg-primary/30 disabled:opacity-40 transition-colors">

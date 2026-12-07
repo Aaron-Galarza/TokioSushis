@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useStoreStatus } from '@/features/menu/hooks/useStoreStatus';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCartStore } from '@/stores/cart.store';
 import { useDelivery } from './useDelivery';
@@ -21,10 +22,22 @@ interface SavedOrder {
     addons?: Array<{ title?: string; name?: string; price: number; quantity: number }>;
     ingredientes?: Array<{ ingredienteNombre: string; grupoNombre: string; cantidad: number; precio: number }>;
   }>;
+  deliveryPending?: boolean;
   subtotal: number; discountPercent?: number; discountAmount?: number; surcharge?: number; total: number; couponCode?: string;
 }
 
+function newCheckoutId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
+}
+
 export function useCheckout() {
+  const { isOpen } = useStoreStatus();
+  const busy = useRef(false);
   const router = useRouter();
   
   // ⚡ SELECTORES REACTIVOS DE ZUSTAND
@@ -51,7 +64,7 @@ export function useCheckout() {
   const [phone, setPhone]                   = useState('');
   const [phoneConfirmation, setPhoneConfirmation] = useState('');
   const [notes, setNotes]                   = useState(''); 
-  const [couponCode, setCouponCode]         = useState('');
+  const [couponCode, setCouponCode]         = useState(coupon?.code ?? '');
   const [couponLoading, setCouponLoading]   = useState(false);
   const [couponError, setCouponError]       = useState('');
   const [submitting, setSubmitting]         = useState(false);
@@ -63,7 +76,7 @@ export function useCheckout() {
   const normalizedConfirmation = normalizePhone(phoneConfirmation);
   const phonesMatch = normalizedPhone !== null && normalizedPhone === normalizedConfirmation;
   const isConfirmDisabled =
-    items.length === 0 || !name.trim() || !phonesMatch || !paymentMethod ||
+    !isOpen || couponLoading || items.length === 0 || !name.trim() || !phonesMatch || !paymentMethod ||
     (deliveryType === 'delivery' && !deliveryAddress) || isDeliveryLoading || submitting || !couponProductAvailable;
 
   const validateCoupon = async () => {
@@ -91,7 +104,7 @@ export function useCheckout() {
 
   const handleCouponInput = (val: string) => {
     setCouponCode(val.toUpperCase());
-    if (!val) { clearCoupon(); setCouponError(''); }
+    if (val.toUpperCase() !== coupon?.code) { clearCoupon(); setCouponError(''); }
   };
 
   const handleConfirmOrder = async () => {
@@ -107,11 +120,12 @@ export function useCheckout() {
   };
 
   const submitOrder = async () => {
-    if (submitting) return;
+    if (!isOpen || busy.current) return;
     if (!phonesMatch) {
       setSubmitError(!normalizedPhone ? PHONE_ERROR : 'Revisá que ambos teléfonos sean válidos y coincidan.');
       return;
     }
+    busy.current = true;
     setSubmitting(true); setSubmitError('');
     try {
       const payload: Record<string, any> = {
@@ -130,13 +144,17 @@ export function useCheckout() {
         deliveryType,
         paymentMethod,
         notes: notes.trim(),
-        ...(coupon && couponCode ? { couponCode: couponCode.trim() } : {}),
+        ...(coupon ? { couponCode: coupon.code } : {}),
         ...(deliveryType === 'delivery'
           ? { delivery: { address: deliveryAddress, ...(deliveryCoordinates ? { coordinates: deliveryCoordinates } : {}) } }
           : {}),
       };
 
-      const res = await api.post('/orders', payload);
+      const signature = JSON.stringify(payload);
+      const previous = JSON.parse(sessionStorage.getItem('pending_checkout') ?? 'null');
+      const requestId = previous?.signature === signature ? previous.requestId : newCheckoutId();
+      sessionStorage.setItem('pending_checkout', JSON.stringify({ signature, requestId }));
+      const res = await api.post('/orders', { ...payload, requestId });
       const savedOrder = res.data?.data as SavedOrder | undefined;
       if (!savedOrder || !Array.isArray(savedOrder.items)) throw new Error('La API no devolvió el pedido confirmado');
 
@@ -160,6 +178,7 @@ export function useCheckout() {
           ingredientes: (item.ingredientes ?? []).map(entry => ({ nombre: entry.ingredienteNombre, grupo: entry.grupoNombre, cantidad: entry.cantidad, precio: entry.precio })),
           itemTotal: (item.price + (item.precioIngredientes ?? 0) + (item.addons ?? []).reduce((sum, a) => sum + a.price * a.quantity, 0)) * item.quantity,
         })),
+        deliveryPending: savedOrder.deliveryPending,
         subtotal: savedOrder.subtotal,
         discount: savedOrder.discountAmount ?? savedOrder.subtotal * (savedOrder.discountPercent ?? 0) / 100,
         surcharge: savedOrder.surcharge ?? 0,
@@ -167,12 +186,14 @@ export function useCheckout() {
         couponCode: savedOrder.couponCode ?? null,
       }));
 
+      sessionStorage.removeItem('pending_checkout');
       router.push('/order-confirmation');
       
       setTimeout(() => clearCart(), 100);
     } catch (err: any) {
       setSubmitError(err.response?.data?.error || 'Error al enviar el pedido. Intentá de nuevo.');
     } finally {
+      busy.current = false;
       setSubmitting(false);
     }
   };
@@ -184,7 +205,7 @@ export function useCheckout() {
     paymentMethod, setPaymentMethod,
     couponCode, couponLoading, couponError, validateCoupon, handleCouponInput,
     removeCoupon: () => { clearCoupon(); setCouponCode(''); setCouponError(''); },
-    submitting, submitError, isConfirmDisabled, handleConfirmOrder,
+    isOpen, submitting, submitError, isConfirmDisabled, handleConfirmOrder,
     unresolvedAddressModal,
     confirmUnresolvedDelivery: async () => {
       setUnresolvedAddressModal(false);

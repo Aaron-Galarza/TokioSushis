@@ -20,7 +20,7 @@ export default function CheckoutPage() {
     notes, setNotes, // 📝 Se agregan aquí para extraerlos correctamente del hook
     paymentMethod, setPaymentMethod,
     couponCode, couponLoading, couponError, validateCoupon, handleCouponInput, removeCoupon,
-    submitting, submitError, isConfirmDisabled, handleConfirmOrder,
+    isOpen, submitting, submitError, isConfirmDisabled, handleConfirmOrder,
     unresolvedAddressModal, confirmUnresolvedDelivery, cancelUnresolvedDelivery,
     subtotal, discount, total, surcharge
   } = useCheckout();
@@ -168,7 +168,7 @@ export default function CheckoutPage() {
                 : 'bg-primary text-black hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] shadow-[0_0_20px_rgba(197,168,111,0.2)]'
               }`}
           >
-            {submitting ? 'Enviando pedido...' : isDeliveryLoading ? 'Calculando envío...' : 'Confirmar Pedido'}
+            {submitting ? 'Enviando pedido...' : isDeliveryLoading ? 'Calculando envío...' : !isOpen ? 'Pedidos no disponibles' : 'Confirmar Pedido'}
             {!isConfirmDisabled && <CheckCircle2 className="w-5 h-5" />}
           </button>
         </section>

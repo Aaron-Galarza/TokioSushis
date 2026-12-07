@@ -90,27 +90,27 @@ export const menuService = {
   // 4. OBTENER ESTADO DEL LOCAL
   getStoreStatus: async (): Promise<{ isOpen: boolean; message: string; banner?: string }> => {
     try {
-      const response = await fetch(`${PUBLIC_API_URL}/config/status`);
+      const response = await fetch(`${PUBLIC_API_URL}/config/status`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
 
       if (!response.ok) {
-        console.warn('⚠️ Ruta /api/config/status falló. Usando estado abierto por defecto.');
-        return { isOpen: true, message: '', banner: '' };
+        console.warn('⚠️ Ruta /api/config/status falló. Usando estado cerrado por defecto.');
+        return { isOpen: false, message: '', banner: '' };
       }
 
       const json = await response.json();
 
       if (json.success && json.data) {
         return {
-          isOpen: json.data.isOpen ?? true,
+          isOpen: json.data.isOpen === true,
           message: json.data.message ?? '',
           banner: json.data.banner ?? '',
         };
       }
 
-      return { isOpen: true, message: '', banner: '' };
+      return { isOpen: false, message: '', banner: '' };
     } catch {
-      console.warn('⚠️ No se pudo conectar al backend de configuración. Local abierto por defecto.');
-      return { isOpen: true, message: '', banner: '' };
+      console.warn('⚠️ No se pudo conectar al backend de configuración. Local cerrado por defecto.');
+      return { isOpen: false, message: '', banner: '' };
     }
   },
 };
