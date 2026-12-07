@@ -14,14 +14,21 @@ export function useAdminOrders() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const seq = useRef(0);
+  const [stale, setStale] = useState(false);
   const reload = useCallback(async () => {
-    try { setOrders(await fetchAdminOrders(tRange)); } catch {}
+    const id = ++seq.current;
+    try { const data = await fetchAdminOrders(tRange); if (id === seq.current) { setOrders(data); setStale(false); } } catch { if (id === seq.current) setStale(true); }
   }, [tRange]);
 
   useEffect(() => {
+    setOrders([]);
     reload();
-    pollRef.current = setInterval(reload, 15000);
-    return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
+    const events = new EventSource('/api/admin-events');
+    events.onmessage = () => void reload();
+    events.onerror = () => { setStale(true); };
+    pollRef.current = setInterval(() => { if (events.readyState !== EventSource.OPEN) void reload(); }, 15000);
+    return () => { ++seq.current; events.close(); if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
   }, [reload]);
 
   // 📊 Contadores limpios 1:1 mapeados con la DB
@@ -39,13 +46,13 @@ export function useAdminOrders() {
     return o.status === sFilter;
   }), [orders, sFilter]);
 
-  const updateStatus = useCallback(async (id: string, status: string) => {
-    await apiUpdateStatus(id, status);
+  const updateStatus = useCallback(async (id: string, status: string, restock?: boolean) => {
+    await apiUpdateStatus(id, status, undefined, restock);
     reload();
   }, [reload]);
 
-  const removeOrder = useCallback(async (id: string) => {
-    await apiDeleteOrder(id);
+  const removeOrder = useCallback(async (id: string, restock?: boolean) => {
+    await apiDeleteOrder(id, restock);
     reload();
   }, [reload]);
 
@@ -58,7 +65,7 @@ export function useAdminOrders() {
     expandedId, 
     setExpandedId, 
     oCounts, 
-    filteredOrders, 
+    stale, filteredOrders, 
     updateStatus, 
     removeOrder, 
     reload 

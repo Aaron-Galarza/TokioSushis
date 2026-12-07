@@ -4,11 +4,11 @@ export type AdminRange = 'hoy' | 'ayer' | 'semana' | 'mes';
 // ── Orders ──────────────────────────────────────────────────────────────────
 export const fetchAdminOrders = (range: AdminRange = 'hoy') =>
   api.get(`/orders/admin/range?range=${range}`).then(r => r.data.data ?? []);
-export const updateOrderStatus = (id: string, status: string, deliveryCost?: number) =>
-  api.put(`/orders/admin/${id}`, { status, ...(deliveryCost !== undefined ? { deliveryCost } : {}) });
+export const updateOrderStatus = (id: string, status: string, deliveryCost?: number, restock?: boolean) =>
+  api.put(`/orders/admin/${id}`, { status, restock, ...(deliveryCost !== undefined ? { deliveryCost } : {}) });
 export const updateOrderDeliveryCost = (id: string, deliveryCost: number) =>
   api.put(`/orders/admin/${id}`, { deliveryCost });
-export const deleteOrder = (id: string) => api.delete(`/orders/admin/${id}`);
+export const deleteOrder = (id: string, restock?: boolean) => api.delete(`/orders/admin/${id}`, { data: { restock } });
 export const createAdminOrder = (payload: Record<string, unknown>) =>
   api.post('/orders', payload).then(r => r.data);
 
