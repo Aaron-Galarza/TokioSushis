@@ -119,12 +119,16 @@ export function formatOrderReadyWhatsAppLink(phone: string, order: any): string 
     actionReminder += `\n\nRecordatorio: Te estaremos enviando el Link de Pago para que puedas procesar el abonado con tarjeta de crédito de forma segura.`;
   }
 
+  const amountReminder = order.paymentMethod === 'transferencia'
+    ? ''
+    : `Monto a abonar: $${order.total?.toLocaleString('es-AR')}`;
+
   const text = `¡Hola ${customerName}! Tu pedido #${orderId} de Tokyo Sushis ya está listo.
 
 ${actionReminder}
 
 Forma de Pago: ${paymentLabel}
-Monto a abonar: $${order.total?.toLocaleString('es-AR')}`;
+${amountReminder}`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }

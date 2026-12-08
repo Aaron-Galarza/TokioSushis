@@ -80,6 +80,18 @@ test('mantiene textos y personalización sin convertir un estado en otro', () =>
   assert.equal(formatWhatsAppLink('3624123456', { ...order, status: 'ready' }), formatOrderReadyWhatsAppLink('3624123456', order));
 });
 
+test('el aviso de pedido listo omite el monto para transferencias', () => {
+  const readyText = (paymentMethod: string) => new URL(formatOrderReadyWhatsAppLink('3624123456', {
+    ...order,
+    paymentMethod,
+    status: 'ready',
+  })).searchParams.get('text')!;
+
+  assert.match(readyText('transferencia'), /Forma de Pago: Transferencia/);
+  assert.doesNotMatch(readyText('transferencia'), /Monto a abonar/);
+  assert.match(readyText('cash'), /Monto a abonar: \$18\.000/);
+});
+
 for (const phone of ['', '12345678', '123456789', '0000000000', 'abc', '3624123456/3794123456']) {
   test(`no inventa un chat para un teléfono incompleto: ${JSON.stringify(phone)}`, () => {
     assert.equal(toWhatsAppPhone(phone), null);
