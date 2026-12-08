@@ -31,7 +31,12 @@ export const getAnalytics = async (range: Range): Promise<AnalyticsStats> => {
   const endExclusiveDate = new Date(`${endDate}T12:00:00.000Z`);
   endExclusiveDate.setUTCDate(endExclusiveDate.getUTCDate() + 1);
   const endExclusive = endExclusiveDate.toISOString().slice(0, 10);
-  const [deliveryStats] = await OrderModel.aggregate<{ _id: null; deliveryTotal: number }>([
+  const paymentStats = await OrderModel.aggregate<{
+    _id: string;
+    orderTotal: number;
+    deliveryTotal: number;
+    orders: number;
+  }>([
     {
       $match: {
         status: 'delivered',
@@ -39,25 +44,31 @@ export const getAnalytics = async (range: Range): Promise<AnalyticsStats> => {
         createdAt: { $gte: argToUTC(startDate), $lt: argToUTC(endExclusive) },
       },
     },
-    { $group: { _id: null, deliveryTotal: { $sum: { $ifNull: ['$deliveryCost', 0] } } } },
+    {
+      $group: {
+        _id: '$paymentMethod',
+        orderTotal: { $sum: { $ifNull: ['$total', 0] } },
+        deliveryTotal: { $sum: { $ifNull: ['$deliveryCost', 0] } },
+        orders: { $sum: 1 },
+      },
+    },
   ]);
-  const deliveryTotal = deliveryStats?.deliveryTotal ?? 0;
-
-  if (dailies.length === 0) {
-    return { total: 0, efectivo: 0, debito: 0, credito: 0, transferencia: 0, entregados: 0, deliveryTotal, topProduct: null };
-  }
 
   const productMap: Record<string, { qty: number; title: string }> = {};
-  let total = 0, efectivo = 0, debito = 0, credito = 0, transferencia = 0, entregados = 0;
+  let efectivo = 0, debito = 0, credito = 0, transferencia = 0, entregados = 0, deliveryTotal = 0;
+
+  for (const payment of paymentStats) {
+    const netPayment = Math.max(0, payment.orderTotal - payment.deliveryTotal);
+    deliveryTotal += payment.deliveryTotal;
+    entregados += payment.orders;
+
+    if (payment._id === 'cash') efectivo += netPayment;
+    else if (payment._id === 'debito') debito += netPayment;
+    else if (payment._id === 'transferencia') transferencia += netPayment;
+    else credito += netPayment;
+  }
 
   for (const day of dailies) {
-    total         += day.total ?? 0;
-    efectivo      += day.efectivo ?? 0;
-    debito        += day.debito ?? 0; // 💳 Nuevos acumuladores mapeados
-    credito       += day.credito ?? 0;
-    transferencia += day.transferencia ?? 0;
-    entregados    += day.entregados ?? 0;
-
     const products = day.products;
     if (!products) continue;
 
@@ -74,8 +85,9 @@ export const getAnalytics = async (range: Range): Promise<AnalyticsStats> => {
     }
   }
 
+  const total = efectivo + debito + credito + transferencia;
   return {
-    total: Math.max(0, total - deliveryTotal),
+    total,
     efectivo,
     debito,
     credito,
