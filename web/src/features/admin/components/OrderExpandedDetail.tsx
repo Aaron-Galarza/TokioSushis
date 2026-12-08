@@ -127,7 +127,7 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
         </div>
       )}
 
-      {order.couponCode && <p className="text-green-400 text-xs font-medium">Cupón: {order.couponCode} (−{order.discountPercent}%{couponProduct ? ` sobre ${couponProduct.title}` : ''})</p>}
+      {order.couponCode && <p className="text-green-400 text-xs font-medium">Cupón: {order.couponCode} (−{order.discountPercent}%{order.couponDiscountType === 'second-unit' ? ' en 2da unidad' : ''}{couponProduct ? ` sobre ${couponProduct.title}` : ''})</p>}
 
       <div className="flex gap-2 flex-wrap pt-1">
         {order.status !== 'cancelled' && order.status !== 'delivered' && transition && (

@@ -23,7 +23,7 @@ export function CouponsTab({ hook }: { hook: CouponsHook }) {
             <div key={c._id} className="bg-[#1A1A1A] border border-white/10 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
               <div>
                 <p className="font-bold text-white text-sm">
-                  {c.code} — <span className="text-primary">{c.discountPercent}%</span>
+                  {c.code} — <span className="text-primary">{c.discountPercent}%{c.discountType === 'second-unit' ? ' · 2da unidad' : ''}</span>
                   {!c.active && <span className="ml-2 text-white/30 font-normal text-xs">(inactivo)</span>}
                 </p>
                 <p className="text-white/30 text-xs">

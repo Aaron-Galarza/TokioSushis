@@ -23,7 +23,7 @@ interface SavedOrder {
     ingredientes?: Array<{ ingredienteNombre: string; grupoNombre: string; cantidad: number; precio: number }>;
   }>;
   deliveryPending?: boolean;
-  subtotal: number; discountPercent?: number; discountAmount?: number; surcharge?: number; total: number; couponCode?: string;
+  subtotal: number; discountPercent?: number; discountAmount?: number; couponDiscountType?: 'general' | 'second-unit'; surcharge?: number; total: number; couponCode?: string;
 }
 
 function newCheckoutId() {
@@ -59,6 +59,9 @@ export function useCheckout() {
   );
   const { loading: isDeliveryLoading } = useDelivery();
   const couponProductAvailable = !coupon?.productId || items.some(item => item.product.id === String(coupon.productId));
+  const couponPromotionAvailable = couponProductAvailable && (!coupon || coupon.discountType !== 'second-unit' || items.some(item =>
+    (!coupon.productId || item.product.id === String(coupon.productId)) && item.quantity >= 2
+  ));
 
   const [name, setName]                     = useState('');
   const [phone, setPhone]                   = useState('');
@@ -77,7 +80,7 @@ export function useCheckout() {
   const phonesMatch = normalizedPhone !== null && normalizedPhone === normalizedConfirmation;
   const isConfirmDisabled =
     !isOpen || couponLoading || items.length === 0 || !name.trim() || !phonesMatch || !paymentMethod ||
-    (deliveryType === 'delivery' && !deliveryAddress) || isDeliveryLoading || submitting || !couponProductAvailable;
+    (deliveryType === 'delivery' && !deliveryAddress) || isDeliveryLoading || submitting || !couponPromotionAvailable;
 
   const validateCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -86,12 +89,14 @@ export function useCheckout() {
       const res = await api.post(`/coupons/validate/${couponCode.trim()}`, {
         paymentMethod: paymentMethod ?? undefined,
         productIds: items.map(item => item.product.id),
+        cartItems: items.map(item => ({ productId: item.product.id, quantity: item.quantity })),
       });
       const d = res.data.data;
       setCoupon({
         id: d._id,
         code: d.code,
         discountPercent: d.discountPercent,
+        discountType: d.discountType ?? 'general',
         active: true,
         productId: d.productId ? String(d.productId) : null,
         productTitle: d.productTitle ?? null,
@@ -181,6 +186,7 @@ export function useCheckout() {
         deliveryPending: savedOrder.deliveryPending,
         subtotal: savedOrder.subtotal,
         discount: savedOrder.discountAmount ?? savedOrder.subtotal * (savedOrder.discountPercent ?? 0) / 100,
+        couponDiscountType: savedOrder.couponDiscountType ?? 'general',
         surcharge: savedOrder.surcharge ?? 0,
         total: savedOrder.total,
         couponCode: savedOrder.couponCode ?? null,
@@ -199,7 +205,7 @@ export function useCheckout() {
   };
 
   return {
-    items, deliveryType, deliveryCoordinates, coupon, isDeliveryLoading, couponProductAvailable,
+    items, deliveryType, deliveryCoordinates, coupon, isDeliveryLoading, couponProductAvailable, couponPromotionAvailable,
     name, setName, phone, setPhone, phoneConfirmation, setPhoneConfirmation,
     notes, setNotes, 
     paymentMethod, setPaymentMethod,

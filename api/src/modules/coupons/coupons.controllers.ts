@@ -28,10 +28,18 @@ export const validateCoupon = asyncHandler(async (req: Request, res: Response) =
   const result = await CouponsService.search(code as string)
   if (!result) return sendError(res, 'Cupon no valido, inexistente o expirado', 400)
 
+  const cartItems: Array<{ productId: string; quantity: number }> = Array.isArray(req.body?.cartItems)
+    ? req.body.cartItems.filter((item: unknown): item is { productId: string; quantity: number } =>
+        !!item && typeof item === 'object' &&
+        typeof (item as { productId?: unknown }).productId === 'string' &&
+        Number.isInteger((item as { quantity?: unknown }).quantity) &&
+        Number((item as { quantity: number }).quantity) > 0
+      )
+    : []
   const productIds = Array.isArray(req.body?.productIds)
     ? req.body.productIds.filter((id: unknown): id is string => typeof id === 'string')
-    : []
-  const couponError = CouponsService.validateCoupon(result, paymentMethod ?? '', '', productIds)
+    : cartItems.map(item => item.productId)
+  const couponError = CouponsService.validateCoupon(result, paymentMethod ?? '', '', productIds, cartItems)
   if (couponError) return sendError(res, couponError, 400)
 
   let productTitle: string | null = null

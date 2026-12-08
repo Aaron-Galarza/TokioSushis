@@ -147,28 +147,36 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
   let discountPercent = 0
   let discountAmount = 0
   let couponProductId: string | undefined
+  let couponDiscountType: 'general' | 'second-unit' | undefined
   if (orderData.couponCode) {
     const coupon = await CouponService.search(orderData.couponCode)
     if (!coupon) throw new AppError(404, 'El cupón ingresado no es válido o ya no existe')
     
-    const couponError = CouponService.validateCoupon(coupon, orderData.paymentMethod, orderData.deliveryType, items.map(item => item.productId));
+    const couponError = CouponService.validateCoupon(
+      coupon,
+      orderData.paymentMethod,
+      orderData.deliveryType,
+      items.map(item => item.productId),
+      items.map(item => ({ productId: item.productId, quantity: item.quantity })),
+    );
     if (couponError) {
       throw new AppError(400, couponError);
     }
     
     discountPercent = coupon.discountPercent
+    couponDiscountType = coupon.discountType ?? 'general'
     if (coupon.productId) {
       couponProductId = String(coupon.productId)
-      const productSubtotal = items
-        .filter(item => item.productId === couponProductId)
-        .reduce((sum, item) => {
-          const addonsTotal = (item.addons || []).reduce((addonsSum, addon) => addonsSum + addon.price * addon.quantity, 0)
-          return sum + (item.price + (item.precioIngredientes ?? 0) + addonsTotal) * item.quantity
-        }, 0)
-      discountAmount = productSubtotal * discountPercent / 100
-    } else {
-      discountAmount = subTotal * discountPercent / 100
     }
+    discountAmount = CouponService.calculateCouponDiscount(
+      coupon,
+      items.map(item => ({
+        productId: item.productId,
+        quantity: item.quantity,
+        unitAmount: item.price + (item.precioIngredientes ?? 0) + (item.addons || []).reduce((sum, addon) => sum + addon.price * addon.quantity, 0),
+      })),
+      subTotal,
+    )
     total = subTotal - discountAmount
   }
 
@@ -215,6 +223,7 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
     paymentMethod: orderData.paymentMethod,
     couponCode:    orderData.couponCode,
     couponProductId,
+    couponDiscountType,
     discountPercent,
     discountAmount,
     subtotal:      subTotal,

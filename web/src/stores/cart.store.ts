@@ -161,10 +161,18 @@ export const useCartStore = create<CartState>()(
         const { items, coupon, deliveryType, deliveryCost, paymentMethod } = get();
         const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
         const subtotal = items.reduce((sum, i) => sum + i.itemTotal, 0);
-        const discountBase = coupon?.productId
-          ? items.reduce((sum, item) => item.product.id === String(coupon.productId) ? sum + item.itemTotal : sum, 0)
-          : subtotal;
-        const discount = (discountBase * (coupon?.active ? coupon.discountPercent : 0)) / 100;
+        const discount = coupon?.active && coupon.discountType === 'second-unit'
+          ? items.reduce((sum, item) => {
+              if (coupon.productId && item.product.id !== String(coupon.productId)) return sum;
+              const discountedUnits = Math.floor(item.quantity / 2);
+              return sum + (item.itemTotal / item.quantity) * discountedUnits * coupon.discountPercent / 100;
+            }, 0)
+          : (() => {
+              const discountBase = coupon?.productId
+                ? items.reduce((sum, item) => item.product.id === String(coupon.productId) ? sum + item.itemTotal : sum, 0)
+                : subtotal;
+              return (discountBase * (coupon?.active ? coupon.discountPercent : 0)) / 100;
+            })();
         
         // El total base incluye subtotal, descuentos y costo de envío (si aplica)
         const baseTotal = subtotal - discount + (deliveryType === 'delivery' ? deliveryCost : 0);

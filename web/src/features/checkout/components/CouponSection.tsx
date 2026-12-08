@@ -7,12 +7,13 @@ interface Props {
   couponError: string;
   appliedCoupon: Coupon | null;
   couponProductAvailable: boolean;
+  couponPromotionAvailable: boolean;
   onInput: (v: string) => void;
   onApply: () => void;
   onRemove: () => void;
 }
 
-export function CouponSection({ couponCode, couponLoading, couponError, appliedCoupon, couponProductAvailable, onInput, onApply, onRemove }: Props) {
+export function CouponSection({ couponCode, couponLoading, couponError, appliedCoupon, couponProductAvailable, couponPromotionAvailable, onInput, onApply, onRemove }: Props) {
   return (
     <div className="bg-[#161616] border border-white/10 rounded-2xl p-4 flex flex-col gap-2">
       <div className="flex gap-2">
@@ -28,10 +29,11 @@ export function CouponSection({ couponCode, couponLoading, couponError, appliedC
         <>
           <div className={`flex items-center gap-2 text-xs ${couponProductAvailable ? 'text-green-400' : 'text-amber-400'}`}>
             <CheckCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>Cupón: <span className="font-bold">{appliedCoupon.discountPercent}%{appliedCoupon.productId ? ` en ${appliedCoupon.productTitle || 'producto asociado'}` : ' de descuento'}</span></span>
+            <span>Cupón: <span className="font-bold">{appliedCoupon.discountPercent}%{appliedCoupon.discountType === 'second-unit' ? ' en la 2.ª unidad' : ' de descuento'}{appliedCoupon.productId ? ` · ${appliedCoupon.productTitle || 'producto asociado'}` : ''}</span></span>
             <button type="button" onClick={onRemove} className="ml-auto underline underline-offset-2">Quitar</button>
           </div>
           {!couponProductAvailable && <p role="alert" className="text-amber-400 text-xs">Agregá {appliedCoupon.productTitle || 'el producto asociado'} al carrito o quitá el cupón para continuar.</p>}
+          {couponProductAvailable && !couponPromotionAvailable && <p role="alert" className="text-amber-400 text-xs">Agregá al menos 2 unidades del mismo producto o quitá el cupón para continuar.</p>}
         </>
       )}
     </div>

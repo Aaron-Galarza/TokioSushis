@@ -25,6 +25,7 @@ interface OrderSnapshot {
   }[];
   subtotal: number;
   discount: number;
+  couponDiscountType?: 'general' | 'second-unit';
   surcharge: number; // Sincronizado
   total: number;
   couponCode: string | null;
@@ -222,7 +223,7 @@ export default function OrderConfirmationPage() {
 
             {order.discount > 0 && (
               <div className="flex justify-between text-xs text-green-400">
-                <span>Descuento {order.couponCode && `(${order.couponCode})`}</span>
+                <span>{order.couponDiscountType === 'second-unit' ? 'Descuento 2da unidad' : 'Descuento'} {order.couponCode && `(${order.couponCode})`}</span>
                 <span>−{formatPrice(order.discount)}</span>
               </div>
             )}

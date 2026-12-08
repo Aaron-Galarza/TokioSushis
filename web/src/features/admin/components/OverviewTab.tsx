@@ -186,7 +186,7 @@ export function OverviewTab() {
                 <span className="text-white text-xs sm:text-sm font-mono flex-1 truncate">{c.code}</span>
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                   <span className="text-primary text-xs sm:text-sm whitespace-nowrap">
-                    {c.discountPercent ? `${c.discountPercent}%` : `$${c.discountAmount?.toLocaleString('es-AR')}`}
+                    {c.discountPercent ? `${c.discountPercent}%${c.discountType === 'second-unit' ? ' · 2da' : ''}` : `$${c.discountAmount?.toLocaleString('es-AR')}`}
                   </span>
                   <span className={`text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded border ${c.active ? 'bg-green-500/15 text-green-400 border-green-500/25' : 'bg-[#2A2A2A] text-white/30 border-[#333]'}`}>
                     {c.active ? 'Activo' : 'Inactivo'}

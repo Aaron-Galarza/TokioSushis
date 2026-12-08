@@ -27,7 +27,7 @@ export function CouponForm({ cpForm, setCpForm, products, cpEditId, cpErr, compa
         />
         <AdminInput
           type="number"
-          placeholder="% descuento"
+          placeholder={cpForm.discountType === 'second-unit' ? '% 2da unidad' : '% descuento'}
           value={cpForm.discountPercent}
           onChange={e => setCpForm(p => ({ ...p, discountPercent: e.target.value }))}
           className={compact ? 'w-32' : ''}
@@ -36,6 +36,29 @@ export function CouponForm({ cpForm, setCpForm, products, cpEditId, cpErr, compa
 
       {!compact && (
         <>
+          <div className="rounded-lg border border-white/10 bg-[#0A0A0A] p-2.5">
+            <p className="mb-1.5 text-xs text-white/40">Tipo de promoción</p>
+            <div className="flex gap-1.5">
+              {([
+                ['general', 'Descuento general'],
+                ['second-unit', '2da unidad'],
+              ] as const).map(([type, label]) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setCpForm(p => ({ ...p, discountType: type }))}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-xs transition-colors ${cpForm.discountType === type ? 'bg-primary text-black font-semibold' : 'bg-white/5 text-white/50 hover:text-white'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] text-white/35">
+              {cpForm.discountType === 'second-unit'
+                ? 'Descuenta este porcentaje en la 2.ª unidad de cada par (2.ª, 4.ª, etc.).'
+                : 'Aplica el porcentaje al subtotal alcanzado por el cupón.'}
+            </p>
+          </div>
           <div>
             <label htmlFor="coupon-product" className="mb-1.5 block text-xs text-white/40">Producto asociado (opcional)</label>
             <AdminSelect

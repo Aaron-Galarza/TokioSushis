@@ -15,7 +15,7 @@ import { PAYMENT_LABELS, TRANSFER_INFO } from '@/constants/admin';
 
 export default function CheckoutPage() {
   const {
-    items, deliveryType, coupon, isDeliveryLoading, couponProductAvailable,
+    items, deliveryType, coupon, isDeliveryLoading, couponProductAvailable, couponPromotionAvailable,
     name, setName, phone, setPhone, phoneConfirmation, setPhoneConfirmation,
     notes, setNotes, // 📝 Se agregan aquí para extraerlos correctamente del hook
     paymentMethod, setPaymentMethod,
@@ -133,6 +133,7 @@ export default function CheckoutPage() {
             couponError={couponError}
             appliedCoupon={coupon}
             couponProductAvailable={couponProductAvailable}
+            couponPromotionAvailable={couponPromotionAvailable}
             onInput={handleCouponInput}
             onApply={validateCoupon}
             onRemove={removeCoupon}

@@ -2,6 +2,7 @@ export interface Coupon {
   id: string;
   code: string; // Ejemplo: "BURGER20"
   discountPercent: number;
+  discountType?: 'general' | 'second-unit';
   active: boolean;
   productId?: string | null;
   productTitle?: string | null;
@@ -18,6 +19,7 @@ export interface AdminCouponProduct {
 export interface CouponFormValues {
   code: string;
   discountPercent: string;
+  discountType: 'general' | 'second-unit';
   active: boolean;
   validDays: string[];
   validPaymentMethods: string[];

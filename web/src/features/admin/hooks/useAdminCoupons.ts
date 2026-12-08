@@ -6,12 +6,13 @@ import { PAYS, CDAYS } from '@/constants/admin';
 import { useAdminCrud } from './useAdminCrud';
 import type { AdminCouponProduct, CouponFormValues } from '@/types';
 
-const BLANK: CouponFormValues = { code: '', discountPercent: '', active: true, validDays: [], validPaymentMethods: [], productId: '' };
+const BLANK: CouponFormValues = { code: '', discountPercent: '', discountType: 'general', active: true, validDays: [], validPaymentMethods: [], productId: '' };
 
 interface AdminCoupon {
   _id: string;
   code: string;
   discountPercent: number;
+  discountType?: 'general' | 'second-unit';
   active: boolean;
   validDays?: string[];
   validPaymentMethods?: string[];
@@ -43,6 +44,7 @@ export function useAdminCoupons() {
     fromItem: (c: AdminCoupon) => ({
       code: c.code,
       discountPercent: String(c.discountPercent),
+      discountType: c.discountType ?? 'general',
       active: c.active,
       validDays: c.validDays ?? [],
       validPaymentMethods: c.validPaymentMethods ?? [],
