@@ -272,7 +272,8 @@ export const update = async (
   id: string,
   newStatus: OrderStatus,
   newDeliveryCost?: number,
-  restock?: boolean
+  restock?: boolean,
+  cancellationReason?: unknown
 ): Promise<iOrder | null> => {
   return mongoose.connection.transaction(async session => {
     const oldOrder = await OrderModel.findById(id).session(session);
@@ -286,8 +287,12 @@ export const update = async (
         !(newStatus === 'cancelled' && next[oldStatus])) {
       throw new AppError(409, 'Transición de pedido no permitida')
     }
-    const updateData: Record<string, number | OrderStatus | boolean> = {};
+    const updateData: Record<string, number | string | boolean> = {};
     if (newStatus === 'cancelled' && oldStatus !== 'cancelled') {
+      const reason = typeof cancellationReason === 'string' ? cancellationReason.trim() : '';
+      if (!reason || reason.length > 240) throw new AppError(400, 'Ingresá un motivo de cancelación de hasta 240 caracteres');
+      updateData.cancellationReason = reason;
+      updateData.notes = [oldOrder.notes, `(CANCELADO: ${reason})`].filter(Boolean).join(' ');
       updateData.stockRestored = await restoreStock(oldOrder, restock, session)
     }
     if (newStatus !== undefined) updateData.status = newStatus;

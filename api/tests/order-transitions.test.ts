@@ -13,8 +13,12 @@ test('cancelación y baja respetan el movimiento original y la decisión del ope
   t.mock.method(OrderModel, 'findByIdAndUpdate', async (_id, changes) => Object.assign(order, changes));
   const stock = t.mock.method(ProductModel, 'updateOne', async () => ({ matchedCount: 1 }));
   await assert.rejects(update('pedido', 'delivered'), /Transición/);
-  await assert.rejects(update('pedido', 'cancelled'), /stock/);
-  await update('pedido', 'cancelled', undefined, true);
+  await assert.rejects(update('pedido', 'cancelled'), /motivo/);
+  await assert.rejects(update('pedido', 'cancelled', undefined, undefined, 'Sin arroz'), /stock/);
+  Object.assign(order, { notes: 'Sin salsa' });
+  await update('pedido', 'cancelled', undefined, true, 'Sin arroz');
+  await update('pedido', 'cancelled', undefined, true, 'Sin arroz');
+  assert.equal((order as { notes?: string }).notes, 'Sin salsa (CANCELADO: Sin arroz)');
   await softDelete('pedido', true);
   assert.equal(stock.mock.callCount(), 1);
   assert.deepEqual(stock.mock.calls[0].arguments.slice(0, 2), [{ _id: 'a' }, { $inc: { stock: 2 } }]);

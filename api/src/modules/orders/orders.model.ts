@@ -42,6 +42,7 @@ export interface iOrder extends Document {
   };
   items: iCartItem[];
   notes?: string;
+  cancellationReason?: string;
   couponCode?: string;
   couponProductId?: string;
   couponDiscountType?: 'general' | 'second-unit';
@@ -95,10 +96,11 @@ const OrderSchema = new Schema<iOrder>({
     address: { type: String },
   },
   items: { type: [CartItemSchema], required: true },
+  cancellationReason: { type: String, maxlength: 240 },
   notes: { 
     type: String, 
     trim: true,
-    maxlength: [60, 'Las notas no pueden superar los 60 caracteres'], 
+    maxlength: 320,
     default: ''
   },
   couponCode: { type: String },

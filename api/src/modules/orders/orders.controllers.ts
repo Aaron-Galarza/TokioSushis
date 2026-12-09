@@ -50,7 +50,7 @@ export const updateStatusOrder = asyncHandler(async (req: Request, res: Response
     return sendError(res, 'Costo de envío inválido', 400)
   }
 
-  const order = await OrderService.update(id, status, deliveryCost, restock)
+  const order = await OrderService.update(id, status, deliveryCost, restock, req.body?.cancellationReason)
   if (!order) return sendError(res, 'Pedido no encontrado', 404)
 
   if (status) void notifyAdmins('order-updated', { id, status })
