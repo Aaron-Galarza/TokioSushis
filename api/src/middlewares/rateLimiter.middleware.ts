@@ -44,3 +44,11 @@ export const geocodingLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false
 })
+
+export const orderTrackingLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  message: { success: false, error: 'Esperá un momento antes de volver a consultar.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+})

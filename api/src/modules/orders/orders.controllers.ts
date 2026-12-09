@@ -1,3 +1,4 @@
+import { findTrackedOrder, trackingSigner } from './orders.tracking'
 import { Request, Response } from 'express'
 import * as OrderService from './orders.service'
 import { sendError, sendSucces } from '../../utils/response'
@@ -9,10 +10,13 @@ import { asyncHandler } from '../../utils/asyncHandler'
 
 export const createOrder = async (req: Request, res: Response) => {
   try {
+    const sign = req.body.requestId ? trackingSigner() : undefined
     const { order, created } = await OrderService.createOrder(req.body)
     const { requestDigest, ...publicOrder } = order.toObject()
     if (created) void notifyAdmins('new-order', publicOrder)
-    return sendSucces(res, publicOrder, created ? 201 : 200)
+    res.set('Cache-Control', 'no-store')
+    const id = String(order._id)
+    return sendSucces(res, sign ? { ...publicOrder, trackingToken: `${id}.${sign(id)}` } : publicOrder, created ? 201 : 200)
   } catch (error: unknown) {
     if (error instanceof AppError) {
       return sendError(res, friendlyAppErrorMessage(error), error.statusCode)
@@ -21,6 +25,13 @@ export const createOrder = async (req: Request, res: Response) => {
     return sendError(res, 'Error al procesar el pedido', 500)
   }
 }
+
+export const trackOrder = asyncHandler(async (req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store')
+  const order = await findTrackedOrder(req.get('authorization'))
+  if (!order) return sendError(res, 'El seguimiento del pedido no está disponible', 404)
+  return sendSucces(res, order)
+})
 
 const list = (byRange: boolean) => asyncHandler(async (req: Request, res: Response) => {
   const { page = '1', status } = req.query

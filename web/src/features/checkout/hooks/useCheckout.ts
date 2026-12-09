@@ -7,24 +7,8 @@ import { useCartStore } from '@/stores/cart.store';
 import { useDelivery } from './useDelivery';
 import { useShallow } from 'zustand/shallow'
 import api from '@/services/api';
-import { PAYMENT_LABELS, type PaymentKey } from '@/constants/admin';
+import { ORDER_TRACKING_KEY } from '../orderTracking';
 import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
-
-interface SavedOrder {
-  orderNumber?: number;
-  customer?: { name: string };
-  deliveryType: 'pickup' | 'delivery';
-  delivery?: { address?: string };
-  paymentMethod: PaymentKey;
-  notes?: string;
-  items: Array<{
-    title: string; price: number; quantity: number; precioIngredientes?: number;
-    addons?: Array<{ title?: string; name?: string; price: number; quantity: number }>;
-    ingredientes?: Array<{ ingredienteNombre: string; grupoNombre: string; cantidad: number; precio: number }>;
-  }>;
-  deliveryPending?: boolean;
-  subtotal: number; discountPercent?: number; discountAmount?: number; couponDiscountType?: 'general' | 'second-unit'; surcharge?: number; total: number; couponCode?: string;
-}
 
 function newCheckoutId() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -180,38 +164,11 @@ export function useCheckout() {
       const requestId = previous?.signature === signature ? previous.requestId : newCheckoutId();
       sessionStorage.setItem('pending_checkout', JSON.stringify({ signature, requestId }));
       const res = await api.post('/orders', { ...payload, requestId });
-      const savedOrder = res.data?.data as SavedOrder | undefined;
-      if (!savedOrder || !Array.isArray(savedOrder.items)) throw new Error('La API no devolvió el pedido confirmado');
+      const token = res.data?.data?.trackingToken;
+      if (typeof token !== 'string') throw new Error('La API no devolvió el seguimiento del pedido');
 
-      sessionStorage.setItem('order_confirmation', JSON.stringify({
-        orderNumber: savedOrder.orderNumber,
-        customerName: savedOrder.customer?.name ?? name.trim(),
-        deliveryType: savedOrder.deliveryType,
-        deliveryAddress: savedOrder.delivery?.address ?? null,
-        paymentMethod: PAYMENT_LABELS[savedOrder.paymentMethod as PaymentKey] ?? savedOrder.paymentMethod,
-        rawPaymentMethod: savedOrder.paymentMethod,
-        notes: savedOrder.notes ?? '',
-        items: savedOrder.items.map(item => ({
-          title: item.title,
-          quantity: item.quantity,
-          price: item.price,
-          addons: (item.addons ?? []).map(a => ({
-            name: a.title ?? a.name,
-            quantity: a.quantity,
-            price: a.price,
-          })),
-          ingredientes: (item.ingredientes ?? []).map(entry => ({ nombre: entry.ingredienteNombre, grupo: entry.grupoNombre, cantidad: entry.cantidad, precio: entry.precio })),
-          itemTotal: (item.price + (item.precioIngredientes ?? 0) + (item.addons ?? []).reduce((sum, a) => sum + a.price * a.quantity, 0)) * item.quantity,
-        })),
-        deliveryPending: savedOrder.deliveryPending,
-        subtotal: savedOrder.subtotal,
-        discount: savedOrder.discountAmount ?? savedOrder.subtotal * (savedOrder.discountPercent ?? 0) / 100,
-        couponDiscountType: savedOrder.couponDiscountType ?? 'general',
-        surcharge: savedOrder.surcharge ?? 0,
-        total: savedOrder.total,
-        couponCode: savedOrder.couponCode ?? null,
-      }));
-
+      sessionStorage.setItem(ORDER_TRACKING_KEY, token);
+      sessionStorage.removeItem('order_confirmation');
       sessionStorage.removeItem('pending_checkout');
       router.push('/order-confirmation');
       
