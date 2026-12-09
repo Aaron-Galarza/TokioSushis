@@ -17,7 +17,17 @@ export function formatWhatsAppLink(phone: string, order: any): string {
   if (!cleanPhone) return '#';
 
   if (order.status === 'ready') return formatOrderReadyWhatsAppLink(phone, order);
-  if (order.status === 'cancelled') return `https://wa.me/${cleanPhone}`;
+  if (order.status === 'cancelled') {
+    if (!order.cancellationReason) return `https://wa.me/${cleanPhone}`;
+    const reason = order.cancellationReason.trim();
+    const text = [
+      `Hola, ${order.customer?.name || 'cliente'}.`,
+      `Cancelamos tu pedido #${formatOrderNumber(order)}.`,
+      `Motivo: ${reason}${/[.!?…]$/.test(reason) ? '' : '.'}`,
+      'Si tenés alguna consulta, podés responder por acá.',
+    ].join('\n\n');
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+  }
 
   const customerName = order.customer?.name || 'Cliente';
   const orderId = formatOrderNumber(order);

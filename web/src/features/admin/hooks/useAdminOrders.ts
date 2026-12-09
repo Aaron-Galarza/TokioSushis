@@ -38,9 +38,10 @@ export function useAdminOrders(allStatuses = false) {
     cancelled: counts.cancelled ?? 0, 'in-preparation': counts['in-preparation'] ?? 0 };
   const filteredOrders = orders;
 
-  const updateStatus = useCallback(async (id: string, status: string, restock?: boolean) => {
-    await apiUpdateStatus(id, status, undefined, restock);
-    reload();
+  const updateStatus = useCallback(async (id: string, status: string, restock?: boolean, cancellationReason?: string) => {
+    const response = await apiUpdateStatus(id, status, undefined, restock, cancellationReason);
+    void reload();
+    return response.data.data;
   }, [reload]);
 
   const removeOrder = useCallback(async (id: string, restock?: boolean) => {
