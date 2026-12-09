@@ -2,6 +2,9 @@ import { useId, useState } from 'react';
 import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 
 interface Props {
+  nameError: string;
+  submittedPhoneError: string;
+  submittedConfirmationError: string;
   name: string;
   phone: string;
   phoneConfirmation: string;
@@ -12,19 +15,19 @@ interface Props {
   onNotesChange: (v: string) => void;
 }
 
-export function CheckoutForm({ name, phone, phoneConfirmation, notes, onNameChange, onPhoneChange, onPhoneConfirmationChange, onNotesChange }: Props) {
+export function CheckoutForm({ nameError, submittedPhoneError, submittedConfirmationError, name, phone, phoneConfirmation, notes, onNameChange, onPhoneChange, onPhoneConfirmationChange, onNotesChange }: Props) {
   const MAX_NOTES_LENGTH = 60;
   const id = useId();
   const [phoneBlurred, setPhoneBlurred] = useState(false);
   const [confirmationBlurred, setConfirmationBlurred] = useState(false);
   const normalized = normalizePhone(phone);
   const normalizedConfirmation = normalizePhone(phoneConfirmation);
-  const phoneError = phoneBlurred && !normalized ? PHONE_ERROR : '';
-  const confirmationError = confirmationBlurred && !normalizedConfirmation
+  const phoneError = submittedPhoneError || (phoneBlurred && !normalized ? PHONE_ERROR : '');
+  const confirmationError = submittedConfirmationError || (confirmationBlurred && !normalizedConfirmation
     ? PHONE_ERROR
     : phoneConfirmation && normalized && normalizedConfirmation && normalized !== normalizedConfirmation
       ? 'Los números no coinciden. Revisalos antes de confirmar el pedido.'
-      : '';
+      : '');
 
   return (
     <div className="bg-[#161616] border border-white/10 rounded-2xl p-4 flex flex-col gap-3 shadow-lg">
@@ -33,6 +36,11 @@ export function CheckoutForm({ name, phone, phoneConfirmation, notes, onNameChan
       </h3>
       
       <input 
+        data-checkout-field="name"
+        required
+        aria-label="Nombre para el pedido"
+        aria-invalid={!!nameError}
+        aria-describedby={nameError ? `${id}-name-error` : undefined}
         type="text" 
         placeholder="Nombre para el pedido" 
         value={name} 
@@ -40,10 +48,12 @@ export function CheckoutForm({ name, phone, phoneConfirmation, notes, onNameChan
         className="bg-[#0A0A0A] border border-white/10 rounded-xl px-3 py-2.5 text-white placeholder-white/25 text-sm w-full focus:outline-none focus:border-primary/50 transition-colors" 
       />
       
+      {nameError && <p id={`${id}-name-error`} role="alert" className="text-sm text-red-400">{nameError}</p>}
       <div className="space-y-2">
         <label htmlFor={`${id}-phone`} className="block text-sm font-semibold text-white/80">Celular con WhatsApp</label>
         <input
           id={`${id}-phone`}
+          data-checkout-field="phone"
           name="phone"
           type="tel"
           inputMode="tel"
@@ -64,6 +74,7 @@ export function CheckoutForm({ name, phone, phoneConfirmation, notes, onNameChan
         <label htmlFor={`${id}-confirmation`} className="block text-sm font-semibold text-white/80">Repetí tu celular</label>
         <input
           id={`${id}-confirmation`}
+          data-checkout-field="phoneConfirmation"
           name="phoneConfirmation"
           type="tel"
           inputMode="tel"

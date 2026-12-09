@@ -20,10 +20,15 @@ export default function CheckoutPage() {
     notes, setNotes, // 📝 Se agregan aquí para extraerlos correctamente del hook
     paymentMethod, setPaymentMethod,
     couponCode, couponLoading, couponError, validateCoupon, handleCouponInput, removeCoupon,
-    isOpen, submitting, submitError, isConfirmDisabled, handleConfirmOrder,
+    fieldIssue, isOpen, submitting, submitError, isConfirmDisabled, handleConfirmOrder,
     unresolvedAddressModal, confirmUnresolvedDelivery, cancelUnresolvedDelivery,
     subtotal, discount, total, surcharge
   } = useCheckout();
+
+  const fieldError = (field: string) => fieldIssue?.field === field ? fieldIssue.message : '';
+  const feedback = (field: string) => fieldError(field) && (
+    <p role="alert" className="mt-2 text-sm text-red-400">{fieldError(field)}</p>
+  );
 
   const [copied, setCopied] = useState(false);
   const handleCopyAlias = async () => {
@@ -56,7 +61,7 @@ export default function CheckoutPage() {
           <section className="animate-in fade-in slide-in-from-top-2 duration-300">
             <h2 className="text-sm font-bold text-white/50 uppercase tracking-wider mb-3 px-1">¿A dónde lo enviamos?</h2>
             <div className="flex flex-col gap-2">
-              <CheckoutAddressAdapter />
+              <div data-checkout-field="address"><CheckoutAddressAdapter />{feedback('address')}</div>
               <DeliveryCostPreview />
               <AddressMap />
             </div>
@@ -66,6 +71,9 @@ export default function CheckoutPage() {
         <section>
           <h2 className="text-sm font-bold text-white/50 uppercase tracking-wider mb-3 px-1">Tus datos</h2>
           <CheckoutForm
+            nameError={fieldError('name')}
+            submittedPhoneError={fieldError('phone')}
+            submittedConfirmationError={fieldError('phoneConfirmation')}
             name={name}
             phone={phone}
             phoneConfirmation={phoneConfirmation}
@@ -79,7 +87,7 @@ export default function CheckoutPage() {
 
         <section>
           <h2 className="text-sm font-bold text-white/50 uppercase tracking-wider mb-3 px-1">Método de pago</h2>
-          <div className="flex gap-2">
+          <div data-checkout-field="payment" className="flex gap-2">
             {Object.entries(PAYMENT_LABELS).map(([method, label]) => (
               <button 
                 key={method} 
@@ -95,6 +103,7 @@ export default function CheckoutPage() {
             ))}
           </div>
 
+          {feedback('payment')}
           {paymentMethod === 'transferencia' && (
             <div className="mt-3 bg-[#1A1A1A] border border-primary/25 rounded-xl p-4 flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
               <div className="flex items-center gap-2 text-primary">
@@ -127,6 +136,7 @@ export default function CheckoutPage() {
 
         <section>
           <h2 className="text-sm font-bold text-white/50 uppercase tracking-wider mb-3 px-1">Cupón (opcional)</h2>
+          <div data-checkout-field="coupon">
           <CouponSection
             couponCode={couponCode}
             couponLoading={couponLoading}
@@ -138,6 +148,8 @@ export default function CheckoutPage() {
             onApply={validateCoupon}
             onRemove={removeCoupon}
           />
+          {feedback('coupon')}
+          </div>
         </section>
 
         <section>
@@ -156,7 +168,7 @@ export default function CheckoutPage() {
         </section>
 
         {submitError && (
-          <p className="text-red-400 text-sm text-center bg-red-400/10 px-4 py-2 rounded-xl">{submitError}</p>
+          <p role="alert" className="text-red-400 text-sm text-center bg-red-400/10 px-4 py-2 rounded-xl">{submitError}</p>
         )}
 
         <section className="mt-2">

@@ -39,7 +39,7 @@ const CoordinatesSchema = z.object({
 export const createOrderSchema = z.object({
   requestId: z.uuidv4().optional(),
   customer: z.object({
-    name: z.string().min(1, 'El nombre del cliente es obligatorio'),
+    name: z.string().trim().min(1, 'El nombre del cliente es obligatorio'),
     phone: phoneSchema,
     // Opcional para pedidos de caja; el checkout público siempre lo envía.
     phoneConfirmation: phoneSchema.optional(),

@@ -78,9 +78,33 @@ export function useCheckout() {
   const normalizedPhone = normalizePhone(phone);
   const normalizedConfirmation = normalizePhone(phoneConfirmation);
   const phonesMatch = normalizedPhone !== null && normalizedPhone === normalizedConfirmation;
-  const isConfirmDisabled =
-    !isOpen || couponLoading || items.length === 0 || !name.trim() || !phonesMatch || !paymentMethod ||
-    (deliveryType === 'delivery' && !deliveryAddress) || isDeliveryLoading || submitting || !couponPromotionAvailable;
+  const [attempted, setAttempted] = useState(false);
+  const firstIssue = [
+    deliveryType === 'delivery' && !deliveryAddress?.trim() && { field: 'address', message: 'Ingresá la dirección de entrega.' },
+    !name.trim() && { field: 'name', message: 'Ingresá el nombre para el pedido.' },
+    !normalizedPhone && { field: 'phone', message: PHONE_ERROR },
+    !phonesMatch && { field: 'phoneConfirmation', message: 'Repetí tu celular y verificá que ambos números coincidan.' },
+    !paymentMethod && { field: 'payment', message: 'Elegí un método de pago.' },
+    !couponPromotionAvailable && { field: 'coupon', message: 'Revisá los productos de la promoción o quitá el cupón.' },
+  ].find(issue => !!issue);
+  const isConfirmDisabled = submitting;
+  const validateCheckout = () => {
+    setAttempted(true);
+    setSubmitError('');
+    if (firstIssue) {
+      const target = document.querySelector<HTMLElement>(`[data-checkout-field="${firstIssue.field}"]`);
+      const control = target?.matches('input') ? target : target?.querySelector<HTMLElement>('input, button');
+      control?.focus({ preventScroll: true });
+      (control ?? target)?.scrollIntoView({ block: 'center' });
+      return false;
+    }
+    const reason = !isOpen ? 'El local no está recibiendo pedidos.'
+      : !items.length ? 'Tu carrito está vacío.'
+      : couponLoading || isDeliveryLoading ? 'Esperá a que termine el cálculo y volvé a confirmar.'
+      : '';
+    setSubmitError(reason);
+    return !reason;
+  };
 
   const validateCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -113,7 +137,7 @@ export function useCheckout() {
   };
 
   const handleConfirmOrder = async () => {
-    if (isConfirmDisabled) return;
+    if (busy.current || !validateCheckout()) return;
 
     // 📦 Dirección sin coordenadas → avisamos que el envío se coordina por WhatsApp
     if (deliveryType === 'delivery' && !deliveryCoordinates) {
@@ -125,11 +149,7 @@ export function useCheckout() {
   };
 
   const submitOrder = async () => {
-    if (!isOpen || busy.current) return;
-    if (!phonesMatch) {
-      setSubmitError(!normalizedPhone ? PHONE_ERROR : 'Revisá que ambos teléfonos sean válidos y coincidan.');
-      return;
-    }
+    if (busy.current || !validateCheckout()) return;
     busy.current = true;
     setSubmitting(true); setSubmitError('');
     try {
@@ -211,7 +231,7 @@ export function useCheckout() {
     paymentMethod, setPaymentMethod,
     couponCode, couponLoading, couponError, validateCoupon, handleCouponInput,
     removeCoupon: () => { clearCoupon(); setCouponCode(''); setCouponError(''); },
-    isOpen, submitting, submitError, isConfirmDisabled, handleConfirmOrder,
+    fieldIssue: attempted ? firstIssue : undefined, isOpen, submitting, submitError, isConfirmDisabled, handleConfirmOrder,
     unresolvedAddressModal,
     confirmUnresolvedDelivery: async () => {
       setUnresolvedAddressModal(false);
