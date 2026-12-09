@@ -91,13 +91,13 @@ export const AddressAutocomplete = ({
           className="w-full bg-zinc-900/80 border border-white/10 rounded-xl py-3.5 pl-10 pr-20 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all shadow-sm"
         />
         <div className="absolute inset-y-0 right-3 flex items-center gap-2">
-          <button
+          {process.env.NEXT_PUBLIC_MAPBOX_TOKEN && <button
             onClick={() => setIsMapOpen(true)}
             className="text-white/40 hover:text-primary transition-colors p-1"
             title="Seleccionar desde el mapa"
           >
             <Map className="w-4 h-4" />
-          </button>
+          </button>}
           {inputValue && (
             <button
               onClick={handleClear}

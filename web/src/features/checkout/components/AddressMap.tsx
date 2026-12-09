@@ -16,7 +16,7 @@ export const AddressMap = () => {
 
   useEffect(() => {
     // Limpiar mapa cuando cambia a pickup o no hay coordenadas
-    if (deliveryType === 'pickup' || !deliveryCoordinates) {
+    if (!process.env.NEXT_PUBLIC_MAPBOX_TOKEN || deliveryType === 'pickup' || !deliveryCoordinates) {
       if (map.current) {
         map.current.remove();
         map.current = null;
@@ -59,7 +59,7 @@ export const AddressMap = () => {
     }
   }, [deliveryCoordinates, deliveryType]);
 
-  if (deliveryType === 'pickup' || !deliveryCoordinates) {
+  if (!process.env.NEXT_PUBLIC_MAPBOX_TOKEN || deliveryType === 'pickup' || !deliveryCoordinates) {
     return null;
   }
 

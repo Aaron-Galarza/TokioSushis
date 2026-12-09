@@ -53,7 +53,10 @@ export const useAddressSearch = (query: string) => {
       setLoading(true);
       try {
         const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
-        if (!token) throw new Error('Falta el token de Mapbox');
+        if (!token) {
+          setResults([]);
+          return;
+        }
 
         const storeLng = Number(process.env.NEXT_PUBLIC_STORE_LNG) || -58.9630312;
         const storeLat = Number(process.env.NEXT_PUBLIC_STORE_LAT) || -27.4379852;
