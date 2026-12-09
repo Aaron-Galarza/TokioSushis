@@ -14,6 +14,7 @@ import { CategoriaModel } from '../categorias/categorias.model'
 import { ProductModel } from '../productos/products.model'
 import { resolveProductConfiguration } from '../productos/productConfig.resolver'
 import { validateProductConfiguration } from '../productos/productOptions.service'
+import { calculateSpecialPriceDiscount } from './specialPrice'
 
 // Recargo del 15% por pago con tarjeta de crédito, sobre la base neta (subtotal - descuentos + envío)
 const applyCreditSurcharge = (baseTotal: number, paymentMethod: string): { total: number; surcharge: number } => {
@@ -214,6 +215,14 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
   const surchargeResult = applyCreditSurcharge(total, orderData.paymentMethod)
   total = surchargeResult.total
   const surcharge = surchargeResult.surcharge
+
+  if (orderData.specialPrice !== undefined) {
+    if (orderData.couponCode) throw new AppError(400, 'No se puede combinar un precio especial con un cupón')
+    const specialPrice = calculateSpecialPriceDiscount(total, orderData.specialPrice)
+    discountPercent = specialPrice.discountPercent
+    discountAmount = specialPrice.discountAmount
+    total = specialPrice.total
+  }
 
   const orderPayload = {
     ...identity,

@@ -30,6 +30,7 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
   const [deliveryLoading, setDeliveryLoading] = useState(false);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [items, setItems] = useState<LineItem[]>([]);
+  const [specialPrice, setSpecialPrice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -110,7 +111,12 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
   }, 0);
 
   const baseTotal = subtotal + deliveryCost;
-  const total = baseTotal + (paymentMethod === 'credito' ? Math.round(baseTotal * 0.15) : 0);
+  const regularTotal = baseTotal + (paymentMethod === 'credito' ? Math.round(baseTotal * 0.15) : 0);
+  const enteredSpecialPrice = specialPrice.trim() === '' ? null : Number(specialPrice);
+  const hasValidSpecialPrice = enteredSpecialPrice !== null && Number.isFinite(enteredSpecialPrice) && enteredSpecialPrice >= 0 && enteredSpecialPrice <= regularTotal;
+  const total = hasValidSpecialPrice ? enteredSpecialPrice : regularTotal;
+  const discountAmount = hasValidSpecialPrice ? regularTotal - total : 0;
+  const discountPercent = regularTotal > 0 ? (discountAmount / regularTotal) * 100 : 0;
 
   const reset = () => {
     setCustomer(BLANK_CUSTOMER);
@@ -120,6 +126,7 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
     setCoords(null);
     setDeliveryCost(0);
     setItems([]);
+    setSpecialPrice('');
     setError(null);
   };
 
@@ -136,6 +143,10 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
       setError('Seleccioná una dirección válida para el delivery');
       return;
     }
+    if (specialPrice.trim() && !hasValidSpecialPrice) {
+      setError('El precio especial debe ser válido y no superar el total normal');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -149,6 +160,7 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
         })),
         deliveryType,
         paymentMethod,
+        ...(hasValidSpecialPrice ? { specialPrice: enteredSpecialPrice } : {}),
         ...(deliveryType === 'delivery' && coords ? { delivery: { address, coordinates: coords } } : {}),
       });
       reset();
@@ -179,9 +191,14 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
     deliveryError,
     items,
     setItems,
+    specialPrice,
+    setSpecialPrice,
     submitting,
     error,
     total,
+    regularTotal,
+    discountAmount,
+    discountPercent,
     addProduct,
     updateQty,
     updateAddonQty,

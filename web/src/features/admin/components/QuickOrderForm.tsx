@@ -36,9 +36,14 @@ export function QuickOrderForm({ products, addons, onSuccess }: Props) {
     deliveryError,
     items,
     setItems,
+    specialPrice,
+    setSpecialPrice,
     submitting,
     error,
     total,
+    regularTotal,
+    discountAmount,
+    discountPercent,
     addProduct,
     updateQty,
     updateAddonQty,
@@ -290,22 +295,52 @@ export function QuickOrderForm({ products, addons, onSuccess }: Props) {
 
           {/* Total + Confirmación */}
           {items.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-white/5">
-              <div className="text-sm text-white/50">
-                Total:{' '}
-                <span className="text-primary font-bold text-base">
-                  ${total.toLocaleString('es-AR')}
+            <div className="space-y-3 pt-3 border-t border-white/5">
+              <label className="block text-xs text-white/50">
+                Precio especial (opcional)
+                <div className="mt-1.5 flex items-center rounded-lg border border-white/10 bg-[#111] px-3 focus-within:border-primary/50">
+                  <span className="text-sm text-white/40">$</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max={regularTotal}
+                    step="1"
+                    inputMode="decimal"
+                    value={specialPrice}
+                    onChange={e => setSpecialPrice(e.target.value)}
+                    placeholder={`Normal: ${regularTotal.toLocaleString('es-AR')}`}
+                    className="w-full bg-transparent px-2 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none"
+                  />
+                </div>
+                <span className="mt-1 block text-[11px] text-white/35">
+                  Ingresá el total final acordado. El descuento se calcula y guarda automáticamente.
                 </span>
-                {deliveryCost > 0 && <span className="text-xs ml-1 text-white/30">(incl. envío)</span>}
+                {specialPrice.trim() !== '' && Number(specialPrice) > regularTotal && (
+                  <span className="mt-1 block text-[11px] text-red-400">No puede superar el total normal del pedido.</span>
+                )}
+              </label>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="text-sm text-white/50">
+                  {discountAmount > 0 && (
+                    <p className="mb-1 text-xs text-emerald-400">
+                      Precio normal ${regularTotal.toLocaleString('es-AR')} · Descuento {discountPercent.toFixed(2)}% (−${discountAmount.toLocaleString('es-AR')})
+                    </p>
+                  )}
+                  Total final:{' '}
+                  <span className="text-primary font-bold text-base">
+                    ${total.toLocaleString('es-AR')}
+                  </span>
+                  {deliveryCost > 0 && <span className="text-xs ml-1 text-white/30">(incl. envío)</span>}
+                </div>
+                <button
+                  onClick={handleSubmit}
+                  disabled={submitting}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-black font-bold rounded-lg text-sm hover:bg-primary/90 active:scale-95 transition-all disabled:opacity-50 w-full sm:w-auto"
+                >
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Confirmar pedido
+                </button>
               </div>
-              <button
-                onClick={handleSubmit}
-                disabled={submitting}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-black font-bold rounded-lg text-sm hover:bg-primary/90 active:scale-95 transition-all disabled:opacity-50 w-full sm:w-auto"
-              >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Confirmar pedido
-              </button>
             </div>
           )}
 

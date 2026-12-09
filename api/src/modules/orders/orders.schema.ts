@@ -70,6 +70,8 @@ export const createOrderSchema = z.object({
         .trim();                           // Limpia espacios sobrantes en los extremos
   }),
   couponCode: z.string().optional(),
+  // Solo se permite para pedidos manuales de administración (se verifica en la ruta).
+  specialPrice: z.number().finite().min(0, 'El precio especial no puede ser negativo').max(100_000_000).optional(),
   delivery: z.object({
     address: z.string().optional(),
     coordinates: CoordinatesSchema.optional(),

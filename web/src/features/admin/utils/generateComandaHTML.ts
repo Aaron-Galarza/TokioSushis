@@ -99,7 +99,7 @@ export const generateComandaHTML = (order: any): string => {
         <div class="totals">
           <p>Subtotal: $${order.subtotal?.toLocaleString('es-AR') || '0'}</p>
           ${order.deliveryCost > 0 ? `<p>Envío: $${order.deliveryCost.toLocaleString('es-AR')}</p>` : ''}
-          ${order.couponCode && discountAmount > 0 ? `<p>Cupón (${order.discountPercent}%${order.couponDiscountType === 'second-unit' ? ' segunda unidad' : ''}${order.couponProductId ? ' producto específico' : ''}): -$${discountAmount.toLocaleString('es-AR')}</p>` : ''}
+          ${discountAmount > 0 ? `<p>${order.couponCode ? `Cupón ${order.couponCode}` : 'Precio especial'} (${order.discountPercent}%): -$${discountAmount.toLocaleString('es-AR')}</p>` : ''}
           
           <!-- 💳 FILA DE RECARGO EN COMANDA -->
           ${order.surcharge > 0 ? `<p>Recargo Tarjeta (15%): +$${order.surcharge.toLocaleString('es-AR')}</p>` : ''}

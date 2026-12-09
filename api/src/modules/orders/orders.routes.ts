@@ -8,6 +8,12 @@ import { createOrderSchema } from './orders.schema';
 const router = Router();
 
 router.post('/', ordersLimiter, (req, res, next) => {
+  if (req.body?.specialPrice !== undefined) {
+    if (!req.get('authorization')) {
+      return res.status(403).json({ success: false, error: 'El precio especial solo está disponible para pedidos manuales' });
+    }
+    return isAdmin(req, res, next);
+  }
   if (req.body?.customer?.phoneConfirmation !== undefined) return next();
   if (req.get('authorization')) return isAdmin(req, res, next);
   return res.status(400).json({ success: false, error: 'Confirmá el teléfono del pedido' });
