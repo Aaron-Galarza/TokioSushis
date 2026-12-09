@@ -233,6 +233,7 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
     couponCode:    orderData.couponCode,
     couponProductId,
     couponDiscountType,
+    specialPrice: orderData.specialPrice,
     discountPercent,
     discountAmount,
     subtotal:      subTotal,
@@ -310,11 +311,20 @@ export const update = async (
       if (oldOrder.deliveryType !== 'delivery') throw new AppError(400, 'El retiro no admite costo de envío')
       updateData.deliveryPending = false
       updateData.deliveryCost = newDeliveryCost;
-      const discount = oldOrder.discountAmount ?? (oldOrder.subtotal * oldOrder.discountPercent) / 100;
+      const discount = oldOrder.specialPrice === undefined
+        ? oldOrder.discountAmount ?? (oldOrder.subtotal * oldOrder.discountPercent) / 100
+        : 0;
       const baseTotal = oldOrder.subtotal - discount + newDeliveryCost;
       const recalculated = applyCreditSurcharge(baseTotal, oldOrder.paymentMethod);
       updateData.surcharge = recalculated.surcharge;
-      updateData.total = Math.max(0, recalculated.total);
+      if (oldOrder.specialPrice !== undefined) {
+        const specialPrice = calculateSpecialPriceDiscount(recalculated.total, oldOrder.specialPrice)
+        updateData.discountAmount = specialPrice.discountAmount
+        updateData.discountPercent = specialPrice.discountPercent
+        updateData.total = specialPrice.total
+      } else {
+        updateData.total = Math.max(0, recalculated.total);
+      }
     }
 
     const updatedOrder = await OrderModel.findByIdAndUpdate(id, updateData, {

@@ -46,6 +46,7 @@ export interface iOrder extends Document {
   couponCode?: string;
   couponProductId?: string;
   couponDiscountType?: 'general' | 'second-unit';
+  specialPrice?: number;
   discountPercent: number;
   discountAmount?: number;
   subtotal: number;
@@ -106,6 +107,7 @@ const OrderSchema = new Schema<iOrder>({
   couponCode: { type: String },
   couponProductId: { type: String },
   couponDiscountType: { type: String, enum: ['general', 'second-unit'] },
+  specialPrice: { type: Number, min: 0, max: 100_000_000 },
   discountPercent: { type: Number, default: 0, min: 0 },
   discountAmount: { type: Number, min: 0 },
   subtotal: { type: Number, required: true, min: 0 },
