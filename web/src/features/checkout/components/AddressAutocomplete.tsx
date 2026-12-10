@@ -69,9 +69,7 @@ export const AddressAutocomplete = ({
   };
 
   const handleMapSelect = (lat: number, lng: number, placeName: string) => {
-    setInputValue(placeName);
-    setIsSelected(true);
-    onChange({ placeName, lat, lng });
+    handleSelect({ placeName, lat, lng });
   };
 
   return (

@@ -25,6 +25,9 @@ export const MapPicker = ({
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);
+  const lookup = useRef<AbortController | null>(null);
+  const [address, setAddress] = useState<string | null>(null);
+  const [loadingAddress, setLoadingAddress] = useState(false);
   const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => {
@@ -55,38 +58,77 @@ export const MapPicker = ({
 
       // Click en el mapa para mover marcador
       map.current.on('click', (e) => {
+        lookup.current?.abort();
+        lookup.current = null;
+        setLoadingAddress(false);
+        setAddress(null);
         const { lng, lat } = e.lngLat;
         marker.current?.setLngLat([lng, lat]);
         setSelectedCoords({ lat, lng });
       });
-    } else {
-      map.current.resize();
-      if (mapContainer.current && mapContainer.current.offsetParent !== null) {
-        map.current.easeTo({ center: [initialLng, initialLat], zoom: 14 });
-      }
     }
 
     return () => {
-      // No destruir el mapa, solo dejarlo listo
+      lookup.current?.abort();
+      lookup.current = null;
+      map.current?.remove();
+      map.current = null;
+      marker.current = null;
     };
   }, [isOpen, initialLat, initialLng]);
 
+  const close = () => {
+    lookup.current?.abort();
+    lookup.current = null;
+    setAddress(null);
+    setLoadingAddress(false);
+    setSelectedCoords(null);
+    onClose();
+  };
+
   const handleConfirm = async () => {
-    if (!selectedCoords) return;
+    if (!selectedCoords || lookup.current) return;
+    const { lat, lng } = selectedCoords;
+    if (address !== null) {
+      const streetAddress = address.trim();
+      if (!streetAddress) return;
+      onSelectCoordinates(lat, lng, `${streetAddress} (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
+      close();
+      return;
+    }
+
+    const controller = new AbortController();
+    lookup.current = controller;
+    setLoadingAddress(true);
 
     try {
-      const response = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${selectedCoords.lng},${selectedCoords.lat}.json?access_token=${process.env.NEXT_PUBLIC_MAPBOX_TOKEN}`
-      );
+      const url = new URL('https://api.mapbox.com/search/geocode/v6/reverse');
+      url.search = new URLSearchParams({
+        latitude: String(lat),
+        longitude: String(lng),
+        access_token: process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? '',
+        language: 'es',
+        country: 'ar',
+        types: 'address',
+      }).toString();
+      const response = await fetch(url, {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      });
+      if (!response.ok) throw new Error('No se pudo consultar la dirección');
       const data = await response.json();
-      const placeName = data.features?.[0]?.place_name || `${selectedCoords.lat.toFixed(4)}, ${selectedCoords.lng.toFixed(4)}`;
-
-      onSelectCoordinates(selectedCoords.lat, selectedCoords.lng, placeName);
-      onClose();
-    } catch (error) {
-      console.error('Error al obtener nombre del lugar:', error);
-      onSelectCoordinates(selectedCoords.lat, selectedCoords.lng, `${selectedCoords.lat.toFixed(4)}, ${selectedCoords.lng.toFixed(4)}`);
-      onClose();
+      const result = data.features?.[0]?.properties;
+      if (!controller.signal.aborted) {
+        setAddress(result?.name
+          ? result.full_address || [result.name, result.place_formatted].filter(Boolean).join(', ')
+          : '');
+      }
+    } catch {
+      if (!controller.signal.aborted) setAddress('');
+    } finally {
+      if (lookup.current === controller) {
+        lookup.current = null;
+        setLoadingAddress(false);
+      }
     }
   };
 
@@ -94,18 +136,18 @@ export const MapPicker = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-2xl h-[600px] flex flex-col border border-white/10">
+      <div className="bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-2xl h-[min(600px,90dvh)] overflow-y-auto flex flex-col border border-white/10">
         <div className="flex items-center justify-between p-4 border-b border-white/10">
           <h2 className="text-lg font-semibold text-white">Seleccioná tu dirección en el mapa</h2>
-          <button
-            onClick={onClose}
+          <button type="button"
+            onClick={close}
             className="text-white/50 hover:text-white/90 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex-1 relative">
+        <div className="flex-1 min-h-32 relative">
           <div ref={mapContainer} className="w-full h-full rounded-lg" />
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="text-center text-white/70 text-sm">
@@ -114,24 +156,36 @@ export const MapPicker = ({
           </div>
         </div>
 
-        <div className="flex gap-3 p-4 border-t border-white/10 bg-zinc-800/50">
+        {address !== null && (
+          <label className="grid gap-1.5 px-4 py-3 text-sm text-white">
+            Confirmá la calle y la altura del punto marcado
+            <input
+              value={address}
+              onChange={event => setAddress(event.target.value)}
+              placeholder="Ej. Av. Sarmiento 2500, Resistencia"
+              className="w-full rounded-lg border border-white/20 bg-zinc-950 p-2"
+            />
+            <span className="text-xs text-white/60">Revisá la dirección y corregila si hace falta.</span>
+          </label>
+        )}
+        <div className="flex flex-wrap items-center gap-3 p-4 border-t border-white/10 bg-zinc-800/50">
           {selectedCoords && (
             <div className="flex-1 text-xs text-white/60">
               Coordenadas: {selectedCoords.lat.toFixed(4)}, {selectedCoords.lng.toFixed(4)}
             </div>
           )}
-          <button
-            onClick={onClose}
+          <button type="button"
+            onClick={close}
             className="px-4 py-2 rounded-lg border border-white/20 text-white/80 hover:bg-white/5 transition-colors text-sm font-medium"
           >
             Cancelar
           </button>
-          <button
+          <button type="button"
             onClick={handleConfirm}
-            disabled={!selectedCoords}
+            disabled={!selectedCoords || loadingAddress || (address !== null && !address.trim())}
             className="px-4 py-2 rounded-lg bg-primary text-black hover:bg-primary/90 transition-colors text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Confirmar
+            {loadingAddress ? 'Buscando dirección…' : address === null ? 'Buscar dirección' : 'Confirmar dirección'}
           </button>
         </div>
       </div>
