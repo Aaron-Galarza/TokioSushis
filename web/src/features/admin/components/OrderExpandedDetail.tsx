@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { isAxiosError } from 'axios';
 import { MapPin, Bike, Check, XCircle, ArrowRight } from 'lucide-react';
 import { OrderItemList } from './ui/OrderItemList';
 import { updateOrderDeliveryCost } from '@/services/admin.service';
@@ -18,19 +19,28 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
   const [editingCost, setEditingCost] = useState(false);
   const [costInput, setCostInput] = useState(String(order.deliveryCost ?? 0));
   const [savingCost, setSavingCost] = useState(false);
+  const [costError, setCostError] = useState('');
   const couponProduct = order.couponProductId
     ? order.items?.find((item: { productId?: string }) => String(item.productId) === String(order.couponProductId))
     : null;
 
   const handleSaveCost = async () => {
+    if (savingCost) return;
     const val = Number(costInput);
-    if (isNaN(val) || val < 0) return;
+    if (!costInput.trim() || !Number.isFinite(val) || val < 0) {
+      setCostError('Ingresá un costo de envío válido. Podés usar 0 si el envío es gratis.');
+      return;
+    }
+    setCostError('');
     setSavingCost(true);
     try {
       await updateOrderDeliveryCost(order._id, val);
       setEditingCost(false);
       onRefresh?.();
-    } catch {} finally {
+    } catch (error) {
+      const message = isAxiosError<{ error?: string }>(error) ? error.response?.data?.error : undefined;
+      setCostError(message || 'No se pudo guardar el costo de envío. Volvé a intentar.');
+    } finally {
       setSavingCost(false);
     }
   };
@@ -75,7 +85,7 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
       )}
 
       {isDelivery && (
-        <div className="flex items-center gap-2 bg-[#111] border border-white/5 rounded-lg px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 bg-[#111] border border-white/5 rounded-lg px-3 py-2">
           <Bike className="w-3.5 h-3.5 text-blue-400 shrink-0" />
           <span className="text-white/40 text-xs flex-1">Costo de envío</span>
           {editingCost ? (
@@ -84,7 +94,9 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
               <input
                 type="number"
                 value={costInput}
-                onChange={(e) => setCostInput(e.target.value)}
+                onChange={(e) => { setCostInput(e.target.value); setCostError(''); }}
+                aria-invalid={!!costError}
+                disabled={savingCost}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleSaveCost(); }}
                 className="w-24 bg-[#0A0A0A] border border-primary/40 rounded px-2 py-0.5 text-xs text-white focus:outline-none text-right"
                 min={0}
@@ -99,7 +111,8 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
                 <Check className="w-3.5 h-3.5" />
               </button>
               <button
-                onClick={() => { setEditingCost(false); setCostInput(String(order.deliveryCost ?? 0)); }}
+                disabled={savingCost}
+                onClick={() => { setEditingCost(false); setCostInput(String(order.deliveryCost ?? 0)); setCostError(''); }}
                 className="p-1 rounded bg-white/5 hover:bg-white/10 text-white/40 transition-all"
               >
                 <XCircle className="w-3.5 h-3.5" />
@@ -118,6 +131,7 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
               )}
             </>
           )}
+          {editingCost && costError && <p role="alert" className="w-full text-xs text-red-400">{costError}</p>}
         </div>
       )}
 
