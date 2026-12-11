@@ -1,5 +1,6 @@
 import { OrderRow } from './OrdersRows';
 import { ORDER_STATUS, type OrderStatusKey } from '@/constants/orderStatus';
+import type { EditableOrder } from '../hooks/useQuickOrder';
 import type { SF } from '../hooks/useAdminOrders';
 
 // Mapeo de filtros del panel → claves de ORDER_STATUS
@@ -23,10 +24,10 @@ interface Props {
   setExpandedId: (id: string | null) => void;
   updateStatus: (id: string, status: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onRefresh?: () => void;
+  onEdit: (order: EditableOrder) => void;
 }
 
-export function OrdersPanel({ sFilter, setSFilter, oCounts, filteredOrders, expandedId, setExpandedId, updateStatus, onDelete, onRefresh }: Props) {
+export function OrdersPanel({ sFilter, setSFilter, oCounts, filteredOrders, expandedId, setExpandedId, updateStatus, onDelete, onEdit }: Props) {
   return (
     <>
       <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-2 mb-5">
@@ -67,7 +68,7 @@ export function OrdersPanel({ sFilter, setSFilter, oCounts, filteredOrders, expa
             onToggle={() => setExpandedId(expandedId === o._id ? null : o._id)}
             onStatus={updateStatus}
             onDelete={onDelete}
-            onRefresh={onRefresh}
+            onEdit={() => onEdit(o)}
           />
         ))}
       </div>

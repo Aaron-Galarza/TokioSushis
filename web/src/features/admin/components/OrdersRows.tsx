@@ -13,10 +13,10 @@ interface ORProps {
   onToggle: () => void;
   onStatus: (id: string, s: string) => void;
   onDelete: (id: string) => Promise<void>;
-  onRefresh?: () => void;
+  onEdit?: () => void;
 }
 
-export function OrderRow({ order, expanded, onToggle, onStatus, onDelete, onRefresh }: ORProps) {
+export function OrderRow({ order, expanded, onToggle, onStatus, onDelete, onEdit }: ORProps) {
   const status = ORDER_STATUS[order.status as OrderStatusKey] ?? ORDER_STATUS.pending;
   const transition = STATUS_TRANSITIONS[order.status as OrderStatusKey];
   const num = formatOrderNumber(order);
@@ -118,7 +118,7 @@ export function OrderRow({ order, expanded, onToggle, onStatus, onDelete, onRefr
           isDelivery={isDelivery}
           transition={transition}
           onStatus={onStatus}
-          onRefresh={onRefresh}
+          onEdit={onEdit}
         />
       )}
     </div>

@@ -2,6 +2,7 @@ import { formatWhatsAppLink } from '../utils/whatsappMessage';
 import { AdminCard } from './ui/AdminCard';
 import { OrdersPanel } from './OrdersPanel';
 import { useRef, useState } from 'react';
+import type { EditableOrder } from '../hooks/useQuickOrder';
 import { QuickOrderForm } from './QuickOrderForm';
 import type { useAdminOrders } from '../hooks/useAdminOrders';
 import type { useAdminMenu } from '../hooks/useAdminMenu';
@@ -19,6 +20,9 @@ const TIME_FILTERS: { v: AdminRange; l: string }[] = [
 ];
 
 export function OrdersTab({ hook, menu }: { hook: OrdersHook; menu: MenuHook }) {
+  const editor = useRef<HTMLDivElement>(null);
+  const [editTarget, setEditTarget] = useState<EditableOrder | null>(null);
+  const [editSession, setEditSession] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const [decision, setDecision] = useState<((restore: boolean) => Promise<void>) | null>(null);
   const [error, setError] = useState('');
@@ -95,11 +99,18 @@ export function OrdersTab({ hook, menu }: { hook: OrdersHook; menu: MenuHook }) 
         </div>
       </div>
 
-      <QuickOrderForm
-        products={menu.products}
-        addons={menu.addons}
-        onSuccess={hook.reload}
-      />
+      <div ref={editor} className="scroll-mt-24">
+        <div hidden={!!editTarget}>
+          <QuickOrderForm products={menu.products} addons={menu.addons} onSuccess={hook.reload} />
+        </div>
+        {editTarget && (
+          <QuickOrderForm key={editSession} original={editTarget}
+            products={menu.products} addons={menu.addons}
+            onClose={() => { setEditTarget(null); void hook.reload(); }}
+            onSuccess={() => { setEditTarget(null); void hook.reload(); }}
+          />
+        )}
+      </div>
 
       <dialog ref={cancelDialog} aria-labelledby="cancel-title" onCancel={event => { if (saving) event.preventDefault(); }}
         className="m-auto w-[min(92vw,26rem)] rounded-xl bg-zinc-900 p-5 text-white backdrop:bg-black/70">
@@ -143,7 +154,12 @@ export function OrdersTab({ hook, menu }: { hook: OrdersHook; menu: MenuHook }) 
         setExpandedId={hook.setExpandedId}
         updateStatus={act}
         onDelete={id => act(id)}
-        onRefresh={hook.reload}
+        onEdit={order => {
+          if (editTarget && !window.confirm('¿Descartar los cambios sin guardar y volver a abrir el editor?')) return;
+          setEditSession(current => current + 1);
+          setEditTarget(order);
+          editor.current?.scrollIntoView({ block: 'start' });
+        }}
       />
       {(hook.page > 1 || hook.hasMore) && <nav aria-label="Páginas de pedidos" className="mt-3 flex items-center justify-between">
         <button disabled={hook.page === 1} onClick={() => hook.setPage(hook.page - 1)}>Anterior</button>

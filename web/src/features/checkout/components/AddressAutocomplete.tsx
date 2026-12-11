@@ -23,13 +23,18 @@ export const AddressAutocomplete = ({
   const [isOpen, setIsOpen]           = useState(false);
   const [isSelected, setIsSelected]   = useState(!!value);
   const [isMapOpen, setIsMapOpen]     = useState(false);
+  const editingSelection = useRef(false);
   const dropdownRef                   = useRef<HTMLDivElement>(null);
 
   const { results, loading } = useAddressSearch(isSelected ? '' : inputValue);
 
   // Sincronizar si el padre limpia el valor
   useEffect(() => {
-    if (!value) { setInputValue(''); setIsSelected(false); }
+    if (!value) {
+      if (!editingSelection.current) setInputValue('');
+      setIsSelected(false);
+    }
+    editingSelection.current = false;
   }, [value]);
 
   useEffect(() => {
@@ -45,7 +50,11 @@ export const AddressAutocomplete = ({
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputValue(e.target.value);
     setIsOpen(true);
-    if (isSelected) { setIsSelected(false); onClear(); }
+    if (isSelected) {
+      editingSelection.current = true;
+      setIsSelected(false);
+      onClear();
+    }
   };
 
   const handleSelect = (result: AddressResult) => {

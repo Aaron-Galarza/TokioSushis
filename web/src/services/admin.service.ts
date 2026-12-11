@@ -6,11 +6,11 @@ export const fetchAdminOrders = (range: AdminRange, page: number, status?: strin
   api.get('/orders/admin/range', { params: { range, page, status } }).then(r => r.data);
 export const updateOrderStatus = (id: string, status: string, deliveryCost?: number, restock?: boolean, cancellationReason?: string) =>
   api.put(`/orders/admin/${id}`, { status, restock, cancellationReason, ...(deliveryCost !== undefined ? { deliveryCost } : {}) });
-export const updateOrderDeliveryCost = (id: string, deliveryCost: number) =>
-  api.put(`/orders/admin/${id}`, { deliveryCost });
 export const deleteOrder = (id: string, restock?: boolean) => api.delete(`/orders/admin/${id}`, { data: { restock } });
 export const createAdminOrder = (payload: Record<string, unknown>) =>
-  api.post('/orders', payload).then(r => r.data);
+  api.post('/orders/admin', payload).then(r => r.data);
+export const editAdminOrder = (id: string, payload: Record<string, unknown>) =>
+  api.put(`/orders/admin/${id}/details`, payload).then(r => r.data);
 
 // ── Analytics ───────────────────────────────────────────────────────────────
 export const fetchAnalytics = (range: AdminRange) =>

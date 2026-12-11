@@ -1,10 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { isAxiosError } from 'axios';
-import { MapPin, Bike, Check, XCircle, ArrowRight } from 'lucide-react';
+import { MapPin, Bike, Check, XCircle, ArrowRight, Pencil } from 'lucide-react';
 import { OrderItemList } from './ui/OrderItemList';
-import { updateOrderDeliveryCost } from '@/services/admin.service';
 import { formatOrderReadyWhatsAppLink } from '../utils/whatsappMessage';
 
 interface OrderExpandedDetailProps {
@@ -12,38 +9,13 @@ interface OrderExpandedDetailProps {
   isDelivery: boolean;
   transition: any;
   onStatus: (id: string, s: string) => void;
-  onRefresh?: () => void;
+  onEdit?: () => void;
 }
 
-export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, onRefresh }: OrderExpandedDetailProps) {
-  const [editingCost, setEditingCost] = useState(false);
-  const [costInput, setCostInput] = useState(String(order.deliveryCost ?? 0));
-  const [savingCost, setSavingCost] = useState(false);
-  const [costError, setCostError] = useState('');
+export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, onEdit }: OrderExpandedDetailProps) {
   const couponProduct = order.couponProductId
     ? order.items?.find((item: { productId?: string }) => String(item.productId) === String(order.couponProductId))
     : null;
-
-  const handleSaveCost = async () => {
-    if (savingCost) return;
-    const val = Number(costInput);
-    if (!costInput.trim() || !Number.isFinite(val) || val < 0) {
-      setCostError('Ingresá un costo de envío válido. Podés usar 0 si el envío es gratis.');
-      return;
-    }
-    setCostError('');
-    setSavingCost(true);
-    try {
-      await updateOrderDeliveryCost(order._id, val);
-      setEditingCost(false);
-      onRefresh?.();
-    } catch (error) {
-      const message = isAxiosError<{ error?: string }>(error) ? error.response?.data?.error : undefined;
-      setCostError(message || 'No se pudo guardar el costo de envío. Volvé a intentar.');
-    } finally {
-      setSavingCost(false);
-    }
-  };
 
   const handleTransitionClick = () => {
     // 1. Primero, ejecutamos el cambio de estado normal en la DB
@@ -88,50 +60,7 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
         <div className="flex flex-wrap items-center gap-2 bg-[#111] border border-white/5 rounded-lg px-3 py-2">
           <Bike className="w-3.5 h-3.5 text-blue-400 shrink-0" />
           <span className="text-white/40 text-xs flex-1">Costo de envío</span>
-          {editingCost ? (
-            <>
-              <span className="text-white/40 text-xs">$</span>
-              <input
-                type="number"
-                value={costInput}
-                onChange={(e) => { setCostInput(e.target.value); setCostError(''); }}
-                aria-invalid={!!costError}
-                disabled={savingCost}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleSaveCost(); }}
-                className="w-24 bg-[#0A0A0A] border border-primary/40 rounded px-2 py-0.5 text-xs text-white focus:outline-none text-right"
-                min={0}
-                autoFocus
-              />
-              <button
-                type="button"
-                onClick={handleSaveCost}
-                disabled={savingCost}
-                className="p-1 rounded bg-primary/20 hover:bg-primary/30 text-primary transition-all disabled:opacity-50"
-              >
-                <Check className="w-3.5 h-3.5" />
-              </button>
-              <button
-                disabled={savingCost}
-                onClick={() => { setEditingCost(false); setCostInput(String(order.deliveryCost ?? 0)); setCostError(''); }}
-                className="p-1 rounded bg-white/5 hover:bg-white/10 text-white/40 transition-all"
-              >
-                <XCircle className="w-3.5 h-3.5" />
-              </button>
-            </>
-          ) : (
-            <>
-              <span className="text-white text-xs font-semibold">${(order.deliveryCost ?? 0).toLocaleString('es-AR')}</span>
-              {order.status !== 'delivered' && order.status !== 'cancelled' && (
-                <button
-                  onClick={() => setEditingCost(true)}
-                  className="p-1 rounded bg-white/5 hover:bg-white/10 text-white/30 hover:text-white transition-all"
-                >
-                  <Check className="w-3 h-3" /> {/* Nota: Originalmente usabas Pencil, se cambió por consistencia, adaptalo si preferís Pencil */}
-                </button>
-              )}
-            </>
-          )}
-          {editingCost && costError && <p role="alert" className="w-full text-xs text-red-400">{costError}</p>}
+          <span className="text-white text-xs font-semibold">${(order.deliveryCost ?? 0).toLocaleString('es-AR')}</span>
         </div>
       )}
 
@@ -147,12 +76,17 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
 
       <div className="flex gap-2 flex-wrap pt-1">
         {order.status !== 'cancelled' && order.status !== 'delivered' && transition && (
-      <button
-        onClick={handleTransitionClick}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30 text-sm font-semibold transition-all active:scale-95"
-      >
+          <button
+            onClick={handleTransitionClick}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary/20 hover:bg-primary/30 text-primary border border-primary/30 text-sm font-semibold transition-all active:scale-95"
+          >
             <ArrowRight className="w-3.5 h-3.5" />
             {transition.label}
+          </button>
+        )}
+        {onEdit && (order.status === 'pending' || order.status === 'in-preparation') && (
+          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10">
+            <Pencil className="h-3.5 w-3.5" /> Editar pedido
           </button>
         )}
         {order.status !== 'cancelled' && order.status !== 'delivered' && (
