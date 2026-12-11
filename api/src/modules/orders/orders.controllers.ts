@@ -26,6 +26,14 @@ export const createOrder = async (req: Request, res: Response) => {
   }
 }
 
+export const editOrderDetails = asyncHandler(async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  const order = await OrderService.editOrder(id, req.body)
+  if (!order) return sendError(res, 'Pedido no encontrado', 404)
+  void notifyAdmins('order-updated', { id, status: order.status })
+  return sendSucces(res, order, 200)
+})
+
 export const trackOrder = asyncHandler(async (req: Request, res: Response) => {
   res.set('Cache-Control', 'no-store')
   const order = await findTrackedOrder(req.get('authorization'))

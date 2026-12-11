@@ -15,6 +15,14 @@ import { ProductModel } from '../productos/products.model'
 import { resolveProductConfiguration } from '../productos/productConfig.resolver'
 import { validateProductConfiguration } from '../productos/productOptions.service'
 import { calculateSpecialPriceAdjustment } from './specialPrice'
+import type { CreateOrderInput, EditOrderInput, ManualOrderInput } from './orders.schema'
+
+type OrderInput = (CreateOrderInput | ManualOrderInput | EditOrderInput) & { requestId?: string; deliveryCost?: number }
+type ItemInput = EditOrderInput['items'][number]
+
+export function canEditOrder(status: OrderStatus) {
+  return status === 'pending' || status === 'in-preparation'
+}
 
 // Recargo del 15% por pago con tarjeta de crédito, sobre la base neta (subtotal - descuentos + envío)
 const applyCreditSurcharge = (baseTotal: number, paymentMethod: string): { total: number; surcharge: number } => {
@@ -38,7 +46,7 @@ const restoreStock = async (order: iOrder, choice: boolean | undefined, session:
   return true
 }
 
-export const createOrder = async (orderData: any) => {
+export const createOrder = async (orderData: OrderInput) => {
   const id = orderData.requestId && createHash('sha256').update(orderData.requestId).digest('hex').slice(0, 24)
   const digest = id && createHash('sha256').update(JSON.stringify(orderData)).digest('hex')
   async function previous() {
@@ -62,88 +70,87 @@ export const createOrder = async (orderData: any) => {
   }
 }
 
-const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest?: string }): Promise<iOrder> => {
-  const stockRequirements = new Map<string, { title: string; quantity: number }>()
- 
-  const storeStatus = await checkStoreStatus()
-  if (!storeStatus.isOpen) {
-    // 423 (Locked) y no 403: el 403 está reservado por el middleware de auth para token inválido/expirado,
-    // y el interceptor del front desloguea ante cualquier 403. "Local cerrado" es una regla de negocio, no un tema de sesión.
-    throw new AppError(423, storeStatus.message || 'El negocio está cerrado en este momento')
+function ingredientKey(entries: ItemInput['ingredientes']) {
+  return JSON.stringify((entries ?? []).map(i => [i.grupoId, i.ingredienteId, i.cantidad ?? 1]).sort())
+}
+
+async function resolveOrderItem(item: ItemInput, original?: iCartItem): Promise<iCartItem> {
+  const configurationChanged = !original || ingredientKey(item.ingredientes) !== ingredientKey(original.ingredientes)
+  const previousAddons = new Map((original?.addons ?? []).map(addon => [addon.addonId, addon]))
+  const needsProduct = configurationChanged || item.quantity > (original?.quantity ?? 0) ||
+    (item.addons ?? []).some(addon => !previousAddons.has(addon.addonId))
+  const product = needsProduct ? await ProductService.viewById(item.productId) : null
+  if (needsProduct) {
+    if (!product) throw new AppError(404, 'El producto del pedido ya no existe')
+    if (!product.active) throw new AppError(400, `El producto "${product.title}" no está disponible`)
+    if (mongoose.isObjectIdOrHexString(product.category) && !await CategoriaModel.exists({ _id: product.category, active: true })) {
+      throw new AppError(400, 'La categoría no está disponible')
+    }
   }
- 
-  const items: iCartItem[] = await Promise.all(
-    orderData.items.map(async (item: any) => {
- 
-      const product = await ProductService.viewById(item.productId)
-      if (!product) throw new AppError(404, `Producto ${item.productId} no encontrado`)
-      if (!product.active) throw new AppError(400, `El producto "${product.title}" no está disponible`)
 
-      if (mongoose.isObjectIdOrHexString(product.category) && !await CategoriaModel.exists({ _id: product.category, active: true })) throw new AppError(400, 'La categoría no está disponible')
+  let ingredientes = original?.ingredientes ?? []
+  let precioIngredientes = original?.precioIngredientes ?? 0
+  if (configurationChanged && product) {
+    const detailed = product.tipoProducto === 'configurable' ? await ProductService.viewDetailed(item.productId) : null
+    const configuration = detailed?.configuracion ?? resolveProductConfiguration(product)
+    const selection = validateProductConfiguration(configuration, item.ingredientes ?? [], product.gruposOpciones?.length ?? 0)
+    ingredientes = selection.ingredientes
+    precioIngredientes = selection.precioIngredientes
+  }
 
-      const detailed = product.tipoProducto === 'configurable'
-        ? await ProductService.viewDetailed(item.productId) : null
-      const configuration = detailed?.configuracion ?? resolveProductConfiguration(product)
-      const { ingredientes, precioIngredientes } = validateProductConfiguration(configuration, item.ingredientes ?? [], product.gruposOpciones?.length ?? 0)
- 
-      if (product.controlStock) {
-        if (product.stock <= 0) {
-          throw new AppError(400, `El producto "${product.title}" se encuentra agotado`)
-        }
-        if (item.quantity > product.stock) {
-          throw new AppError(400, `Stock insuficiente para "${product.title}". Disponibles: ${product.stock}, solicitados: ${item.quantity}`)
-        }
-        
-        const previous = stockRequirements.get(item.productId)
-        stockRequirements.set(item.productId, {
-          title: product.title,
-          quantity: (previous?.quantity ?? 0) + item.quantity,
-        })
-      }
+  if (new Set(item.addons?.map(addon => addon.addonId)).size !== (item.addons?.length ?? 0)) {
+    throw new AppError(400, 'Un adicional está repetido en el producto')
+  }
+  const addons = await Promise.all((item.addons ?? []).map(async (addon): Promise<iCartAddon> => {
+    const previous = previousAddons.get(addon.addonId)
+    if (previous) return { addonId: previous.addonId, title: previous.title ?? previous.name ?? 'Adicional', name: previous.name, price: previous.price, quantity: addon.quantity }
+    const extra = await AdicionalService.viewById(addon.addonId)
+    if (!extra) throw new AppError(404, 'El adicional del pedido ya no existe')
+    if (!extra.active || (extra.categories?.length && !extra.categories.some(category => String(category) === String(product?.category)))) {
+      throw new AppError(400, `El adicional "${extra.title}" no está disponible para este producto`)
+    }
+    return { ...addon, title: extra.title, name: extra.title, price: extra.price }
+  }))
 
-      let addons: iCartAddon[] = []
-      if (item.addons && item.addons.length > 0) {
-        if (new Set(item.addons.map((addon: { addonId: string }) => addon.addonId)).size !== item.addons.length) {
-          throw new AppError(400, 'Un adicional está repetido en el producto')
-        }
-        addons = await Promise.all(
-          item.addons.map(async (a: any) => {
-            const adicional = await AdicionalService.viewById(a.addonId)
-            if (!adicional) throw new AppError(404, `Adicional ${a.addonId} no encontrado`)
-            if (!adicional.active || (adicional.categories?.length && !adicional.categories.some(category => String(category) === String(product.category)))) {
-              throw new AppError(400, `El adicional "${adicional.title}" no está disponible para este producto`)
-            }
-            const addonName = adicional.title ?? 'Adicional'
-            return {
-              addonId:  a.addonId,
-              title:    addonName,
-              name:     addonName,
-              price:    adicional.price,
-              quantity: a.quantity
-            }
-          })
-        )
-      }
- 
-      return {
-        stockDebited: product.controlStock ? item.quantity : 0,
-        productId: item.productId,
-        title:     product.title,
-        price:     product.price,
-        quantity:  item.quantity,
-        addons,
-        ingredientes,
-        precioIngredientes,
-      }
+  const retainedDebit = Math.min(item.quantity, original?.stockDebited ?? 0)
+  const extraDebit = product?.controlStock ? Math.max(0, item.quantity - (original?.quantity ?? 0)) : 0
+  return {
+    productId: item.productId,
+    title: original?.title ?? product!.title,
+    price: original?.price ?? product!.price,
+    quantity: item.quantity,
+    stockDebited: retainedDebit + extraDebit,
+    addons,
+    ingredientes,
+    precioIngredientes,
+  }
+}
+
+function unitAmount(item: iCartItem) {
+  return item.price + (item.precioIngredientes ?? 0) +
+    (item.addons ?? []).reduce((sum, addon) => sum + addon.price * addon.quantity, 0)
+}
+
+async function buildOrder(orderData: OrderInput, previous?: iOrder) {
+  const referenced = new Set<number>()
+  const items = await Promise.all(orderData.items.map((item: ItemInput) => {
+    const index = item.originalIndex
+    if (index === undefined) return resolveOrderItem(item)
+    const original = previous?.items[index]
+    if (!original || String(original.productId) !== item.productId || referenced.has(index)) {
+      throw new AppError(400, 'Un producto de la edición no coincide con el pedido original')
+    }
+    referenced.add(index)
+    return resolveOrderItem(item, original)
+  }))
+  const sameBasket = !!previous && items.length === previous.items.length && referenced.size === items.length &&
+    orderData.items.every((item: ItemInput, index) => {
+      const original = previous.items[item.originalIndex!]
+      return original.quantity === items[index].quantity && unitAmount(original) === unitAmount(items[index])
     })
-  )
 
-  const subTotal = items.reduce((acc, item) => {
-    const itemTotal   = (item.price + (item.precioIngredientes ?? 0)) * item.quantity
-    const addonsTotal = (item.addons || []).reduce((a, addon) => a + addon.price * addon.quantity, 0)
-    return acc + itemTotal + addonsTotal * item.quantity
-  }, 0)
- 
+  const subTotal = items.reduce((sum, item) => sum + unitAmount(item) * item.quantity, 0)
+
   let total = subTotal
   let discountPercent = 0
   let discountAmount = 0
@@ -151,8 +158,19 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
   let specialPriceAdjustmentPercent: number | undefined
   let couponProductId: string | undefined
   let couponDiscountType: 'general' | 'second-unit' | undefined
-  if (orderData.couponCode) {
-    const coupon = await CouponService.search(orderData.couponCode)
+  const couponCode = orderData.couponCode?.trim() || undefined
+  if (couponCode && orderData.specialPrice !== undefined) {
+    throw new AppError(400, 'No se puede combinar un precio especial con un cupón')
+  }
+  if (couponCode && previous && couponCode === previous.couponCode && sameBasket &&
+      orderData.paymentMethod === previous.paymentMethod && orderData.deliveryType === previous.deliveryType) {
+    discountPercent = previous.discountPercent ?? 0
+    couponProductId = previous.couponProductId
+    couponDiscountType = previous.couponDiscountType
+    discountAmount = previous.discountAmount ?? subTotal * discountPercent / 100
+    total -= discountAmount
+  } else if (couponCode) {
+    const coupon = await CouponService.search(couponCode)
     if (!coupon) throw new AppError(404, 'El cupón ingresado no es válido o ya no existe')
     
     const couponError = CouponService.validateCoupon(
@@ -176,7 +194,7 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
       items.map(item => ({
         productId: item.productId,
         quantity: item.quantity,
-        unitAmount: item.price + (item.precioIngredientes ?? 0) + (item.addons || []).reduce((sum, addon) => sum + addon.price * addon.quantity, 0),
+        unitAmount: unitAmount(item),
       })),
       subTotal,
     )
@@ -185,32 +203,36 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
 
   let deliveryPending = false
   let deliveryCost = 0
-  let delivery = orderData.delivery
-
+  let delivery: iOrder['delivery']
   if (orderData.deliveryType === 'delivery') {
-    const address = orderData.delivery?.address ?? orderData.customer?.address
+    const address = orderData.delivery?.address ?? orderData.customer.address
     const coordinates = orderData.delivery?.coordinates
+    const oldCoordinates = previous?.delivery?.coordinates
+    const sameDestination = previous?.deliveryType === 'delivery' &&
+      address === (previous.delivery?.address ?? previous.customer.address) &&
+      coordinates?.lat === oldCoordinates?.lat && coordinates?.lng === oldCoordinates?.lng
 
-    delivery = {
-      address,
-      ...(coordinates ? { coordinates } : {}),
-    }
-
-    const hasCoordinates = typeof coordinates?.lat === 'number' && typeof coordinates?.lng === 'number'
-
+    delivery = { address, coordinates, ...(sameDestination ? { distanceKm: previous?.delivery?.distanceKm } : {}) }
     deliveryPending = true
-    if (hasCoordinates) {
+    if (orderData.deliveryCost !== undefined) {
+      deliveryCost = orderData.deliveryCost
+      deliveryPending = false
+    } else if (sameDestination) {
+      deliveryCost = previous?.deliveryCost ?? 0
+      deliveryPending = previous?.deliveryPending ?? false
+    } else if (coordinates) {
       try {
-        const deliveryCalculation = await calculateDelivery(coordinates.lat, coordinates.lng)
-        deliveryCost = deliveryCalculation.deliveryCost
-        delivery.distanceKm = deliveryCalculation.distanceKm
-        total += deliveryCost
+        const calculation = await calculateDelivery(coordinates.lat, coordinates.lng)
+        deliveryCost = calculation.deliveryCost
+        delivery.distanceKm = calculation.distanceKm
         deliveryPending = false
       } catch (error) {
-        // 📦 Mapbox no pudo calcular la ruta: el pedido se crea igual y el costo se coordina por WhatsApp
         console.error('[DELIVERY_CALC_ERROR]', error)
       }
     }
+    total += deliveryCost
+  } else if (orderData.deliveryCost !== undefined) {
+    throw new AppError(400, 'El retiro no admite costo de envío')
   }
 
   // 🔥 RECARGO POR TARJETA DE CRÉDITO (15%)
@@ -219,8 +241,7 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
   const surcharge = surchargeResult.surcharge
 
   if (orderData.specialPrice !== undefined) {
-    if (orderData.couponCode) throw new AppError(400, 'No se puede combinar un precio especial con un cupón')
-    const priceAdjustment = calculateSpecialPriceAdjustment(total, orderData.specialPrice)
+    const priceAdjustment = calculateSpecialPriceAdjustment(total, orderData.specialPrice, deliveryCost)
     discountPercent = priceAdjustment.discountPercent
     discountAmount = priceAdjustment.discountAmount
     specialPriceAdjustmentAmount = priceAdjustment.adjustmentAmount
@@ -228,13 +249,12 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
     total = priceAdjustment.total
   }
 
-  const orderPayload = {
-    ...identity,
+  return {
     customer:      orderData.customer,
     items,
     deliveryType:  orderData.deliveryType,
     paymentMethod: orderData.paymentMethod,
-    couponCode:    orderData.couponCode,
+    couponCode,
     couponProductId,
     couponDiscountType,
     specialPrice: orderData.specialPrice,
@@ -251,21 +271,58 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
     notes:         orderData.notes
   }
 
-  const saved = await mongoose.connection.transaction(async session => {
-    for (const [productId, requirement] of stockRequirements) {
-      const reserved = await ProductModel.findOneAndUpdate(
-        { _id: productId, controlStock: true, stock: { $gte: requirement.quantity } },
-        { $inc: { stock: -requirement.quantity } },
-        { session, returnDocument: 'after' }
-      )
-      if (!reserved) {
-        throw new AppError(400, `Stock insuficiente para "${requirement.title}"`)
-      }
-    }
-    return await new OrderModel(orderPayload).save({ session })
+}
+
+async function applyStockChanges(items: iCartItem[], previous: iCartItem[], session: ClientSession) {
+  const changes = new Map<string, { title: string; units: number }>()
+  for (const item of previous) {
+    changes.set(item.productId, { title: item.title, units: (changes.get(item.productId)?.units ?? 0) - (item.stockDebited ?? 0) })
+  }
+  for (const item of items) {
+    changes.set(item.productId, { title: item.title, units: (changes.get(item.productId)?.units ?? 0) + (item.stockDebited ?? 0) })
+  }
+  for (const [id, { title, units }] of changes) {
+    if (!units) continue
+    const result = await ProductModel.updateOne(
+      units > 0 ? { _id: id, active: true, controlStock: true, stock: { $gte: units } } : { _id: id },
+      { $inc: { stock: -units } },
+      { session },
+    )
+    if (units > 0 && !result.matchedCount) throw new AppError(400, `Stock insuficiente o no disponible para "${title}"`)
+  }
+}
+
+async function saveOrder(orderData: OrderInput, identity: { _id?: string; requestDigest?: string }) {
+  const storeStatus = await checkStoreStatus()
+  if (!storeStatus.isOpen) throw new AppError(423, storeStatus.message || 'El negocio está cerrado en este momento')
+  const payload = await buildOrder(orderData)
+  return mongoose.connection.transaction(async session => {
+    await applyStockChanges(payload.items, [], session)
+    return new OrderModel({ ...payload, ...identity }).save({ session })
   })
-  console.log(`[PEDIDO] Nuevo pedido ${saved._id} - ${saved.customer.name} - $${saved.total}`)
-  return saved
+}
+
+function assertEditable(order: iOrder, revision: number) {
+  if (!canEditOrder(order.status)) throw new AppError(409, 'Solo se pueden editar pedidos pendientes o en proceso')
+  if ((order.__v ?? 0) !== revision) throw new AppError(409, 'El pedido cambió. Cerrá la edición y volvé a abrir el pedido para actualizar los datos.')
+}
+
+export async function editOrder(id: string, input: EditOrderInput) {
+  if (!mongoose.isObjectIdOrHexString(id)) throw new AppError(400, 'Pedido inválido')
+  const original = await OrderModel.findById(id).lean()
+  if (!original || original.deleted) return null
+  assertEditable(original, input.revision)
+  const payload = await buildOrder(input, original)
+
+  return mongoose.connection.transaction(async session => {
+    const order = await OrderModel.findById(id).session(session)
+    if (!order || order.deleted) return null
+    assertEditable(order, input.revision)
+    await applyStockChanges(payload.items, order.items, session)
+    order.set(payload)
+    order.increment()
+    return order.save({ session })
+  })
 }
 
 export async function listOrders(page: number, status?: OrderStatus, range?: Range) {
@@ -314,6 +371,9 @@ export const update = async (
     if (newStatus !== undefined) updateData.status = newStatus;
 
     if (newDeliveryCost !== undefined) {
+      if (!canEditOrder(oldStatus) || (newStatus && !canEditOrder(newStatus))) {
+        throw new AppError(409, 'Solo se puede editar el envío de pedidos pendientes o en proceso')
+      }
       if (oldOrder.deliveryType !== 'delivery') throw new AppError(400, 'El retiro no admite costo de envío')
       updateData.deliveryPending = false
       updateData.deliveryCost = newDeliveryCost;
@@ -324,7 +384,7 @@ export const update = async (
       const recalculated = applyCreditSurcharge(baseTotal, oldOrder.paymentMethod);
       updateData.surcharge = recalculated.surcharge;
       if (oldOrder.specialPrice !== undefined) {
-        const priceAdjustment = calculateSpecialPriceAdjustment(recalculated.total, oldOrder.specialPrice)
+        const priceAdjustment = calculateSpecialPriceAdjustment(recalculated.total, oldOrder.specialPrice, newDeliveryCost)
         updateData.specialPriceAdjustmentAmount = priceAdjustment.adjustmentAmount
         updateData.specialPriceAdjustmentPercent = priceAdjustment.adjustmentPercent
         updateData.discountAmount = priceAdjustment.discountAmount
@@ -335,7 +395,7 @@ export const update = async (
       }
     }
 
-    const updatedOrder = await OrderModel.findByIdAndUpdate(id, updateData, {
+    const updatedOrder = await OrderModel.findByIdAndUpdate(id, { $set: updateData, $inc: { __v: 1 } }, {
       returnDocument: 'after', session,
     });
     if (!updatedOrder) return null;

@@ -3,7 +3,7 @@ import * as OrderController from './orders.controllers';
 import { isAdmin } from '../../middlewares/auth.middleware';
 import { ordersLimiter, orderTrackingLimiter } from '../../middlewares/rateLimiter.middleware';
 import { validate } from '../../middlewares/validate.middleware';
-import { createOrderSchema } from './orders.schema';
+import { createOrderSchema, manualOrderSchema, editOrderSchema } from './orders.schema';
 
 const router = Router();
 
@@ -19,6 +19,8 @@ router.post('/', ordersLimiter, (req, res, next) => {
   return res.status(400).json({ success: false, error: 'Confirmá el teléfono del pedido' });
 }, validate(createOrderSchema), OrderController.createOrder);
 router.get('/tracking', orderTrackingLimiter, OrderController.trackOrder);
+router.post('/admin', isAdmin, ordersLimiter, validate(manualOrderSchema), OrderController.createOrder);
+router.put('/admin/:id/details', isAdmin, validate(editOrderSchema), OrderController.editOrderDetails);
 router.put('/admin/:id', isAdmin, OrderController.updateStatusOrder)
 router.get('/admin', isAdmin, OrderController.getAllOrders);
 router.get('/admin/range', isAdmin, OrderController.getOrdersRange);

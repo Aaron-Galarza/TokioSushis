@@ -35,6 +35,7 @@ type PaymentMethod = 'cash' | 'debito' | 'credito' | 'transferencia';
 const validPaymentMethods: PaymentMethod[] = ['cash', 'debito', 'credito', 'transferencia'];
 
 export interface iOrder extends Document {
+  __v?: number;
   customer: {
     name: string;
     phone: string;

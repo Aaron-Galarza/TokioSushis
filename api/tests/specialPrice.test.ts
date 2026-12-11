@@ -51,3 +51,10 @@ test('rejects invalid amounts', () => {
   assert.throws(() => calculateSpecialPriceAdjustment(Number.NaN, 5), AppError)
   assert.throws(() => calculateSpecialPriceAdjustment(10_000, -1), AppError)
 })
+
+
+test('permite regalar los productos pero exige cubrir el envío registrado', () => {
+  assert.throws(() => calculateSpecialPriceAdjustment(12_000, 1_000, 2_000), /inferior al costo de envío/)
+  assert.equal(calculateSpecialPriceAdjustment(12_000, 2_000, 2_000).total, 2_000)
+  assert.equal(calculateSpecialPriceAdjustment(10_000, 0, 0).total, 0)
+})

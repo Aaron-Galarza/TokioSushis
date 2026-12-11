@@ -36,7 +36,7 @@ const CoordinatesSchema = z.object({
   lng: z.number({ message: 'La longitud debe ser un número' }).min(-180).max(180),
 });
 
-export const createOrderSchema = z.object({
+const orderFields = {
   requestId: z.uuidv4().optional(),
   customer: z.object({
     name: z.string().trim().min(1, 'El nombre del cliente es obligatorio'),
@@ -76,7 +76,9 @@ export const createOrderSchema = z.object({
     address: z.string().optional(),
     coordinates: CoordinatesSchema.optional(),
   }).optional(),
-}).superRefine((data, ctx) => {
+};
+
+function validateDelivery(data: { deliveryType: string; delivery?: { address?: string }; customer: { address?: string } }, ctx: z.RefinementCtx) {
   if (data.deliveryType === 'delivery') {
     const address = data.delivery?.address ?? data.customer?.address;
     if (!address || !address.trim()) {
@@ -87,4 +89,24 @@ export const createOrderSchema = z.object({
       });
     }
   }
-});
+}
+
+export const createOrderSchema = z.object(orderFields).superRefine(validateDelivery);
+
+const manualOrderFields = {
+  ...orderFields,
+  notes: z.string().max(320).optional(),
+  couponCode: z.string().trim().max(100).optional(),
+  deliveryCost: z.number().finite().min(0).max(100_000_000).optional(),
+};
+
+export const manualOrderSchema = z.object(manualOrderFields).omit({ requestId: true }).superRefine(validateDelivery);
+export const editOrderSchema = z.object({
+  ...manualOrderFields,
+  revision: z.number().int().nonnegative(),
+  items: z.array(CartItemSchema.extend({ originalIndex: z.number().int().min(0).max(99).optional() })).min(1).max(100),
+}).omit({ requestId: true }).superRefine(validateDelivery);
+
+export type CreateOrderInput = z.output<typeof createOrderSchema>;
+export type ManualOrderInput = z.output<typeof manualOrderSchema>;
+export type EditOrderInput = z.output<typeof editOrderSchema>;
