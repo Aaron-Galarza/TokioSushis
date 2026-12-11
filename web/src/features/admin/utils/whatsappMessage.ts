@@ -93,9 +93,7 @@ Si faltó algo o hubo algún inconveniente, contanos por acá así podemos ayuda
   const introduction = inPreparation
     ? 'Tenemos anotado:'
     : 'Queremos confirmar que esté todo como lo querés:';
-  const closing = inPreparation
-    ? '¿Está todo bien así? Si querés sumar algo o necesitás modificar una opción, escribinos cuanto antes y te confirmamos si todavía podemos hacerlo.'
-    : '¿Confirmamos así o querés agregar algo o modificar alguna opción? Contanos y lo revisamos antes de prepararlo.';
+  const preparationFollowup = '¿Está todo bien así? Si querés sumar algo o necesitás modificar una opción, escribinos cuanto antes y te confirmamos si todavía podemos hacerlo.';
 
   const text = `${greeting}
 
@@ -107,8 +105,7 @@ Forma de Pago: ${paymentLabel}${transferInfo}
 ${notesInfo}
 
 ${financialBreakdown}
-
-${closing}`;
+${inPreparation ? `\n\n${preparationFollowup}` : ''}`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
