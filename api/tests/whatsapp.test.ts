@@ -77,7 +77,8 @@ test('mantiene textos y personalización sin convertir un estado en otro', () =>
   assert.match(text('pending'), /Descuento/);
   assert.doesNotMatch(text('pending'), /¿Confirmamos así o querés agregar algo/);
   assert.match(text('in-preparation'), /Estamos preparando/);
-  assert.match(text('in-preparation'), /Si querés sumar algo/);
+  assert.doesNotMatch(text('in-preparation'), /¿Está todo bien así\?/);
+  assert.doesNotMatch(text('in-preparation'), /Si querés sumar algo/);
   assert.match(text('delivered'), /cómo estuvo tu pedido/);
   assert.equal(formatWhatsAppLink('3624123456', { ...order, status: 'ready' }), formatOrderReadyWhatsAppLink('3624123456', order));
 });

@@ -91,9 +91,8 @@ Si faltó algo o hubo algún inconveniente, contanos por acá así podemos ayuda
     ? `¡Hola ${customerName}! Estamos preparando tu pedido #${orderId} de Tokyo Sushis 🍣`
     : `¡Hola ${customerName}! Recibimos tu pedido #${orderId} en Tokyo Sushis 🍣`;
   const introduction = inPreparation
-    ? 'Tenemos anotado:'
-    : 'Queremos confirmar que esté todo como lo querés:';
-  const preparationFollowup = '¿Está todo bien así? Si querés sumar algo o necesitás modificar una opción, escribinos cuanto antes y te confirmamos si todavía podemos hacerlo.';
+    ? 'Detalle de tu pedido:'
+    : 'Detalle del pedido:';
 
   const text = `${greeting}
 
@@ -104,8 +103,7 @@ ${deliveryInfo}
 Forma de Pago: ${paymentLabel}${transferInfo}
 ${notesInfo}
 
-${financialBreakdown}
-${inPreparation ? `\n\n${preparationFollowup}` : ''}`;
+${financialBreakdown}`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
