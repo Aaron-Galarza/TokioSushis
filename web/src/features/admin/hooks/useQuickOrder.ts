@@ -113,10 +113,12 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
   const baseTotal = subtotal + deliveryCost;
   const regularTotal = baseTotal + (paymentMethod === 'credito' ? Math.round(baseTotal * 0.15) : 0);
   const enteredSpecialPrice = specialPrice.trim() === '' ? null : Number(specialPrice);
-  const hasValidSpecialPrice = enteredSpecialPrice !== null && Number.isFinite(enteredSpecialPrice) && enteredSpecialPrice >= 0 && enteredSpecialPrice <= regularTotal;
+  const hasValidSpecialPrice = enteredSpecialPrice !== null && Number.isFinite(enteredSpecialPrice) && enteredSpecialPrice >= 0 && enteredSpecialPrice <= 100_000_000;
   const total = hasValidSpecialPrice ? enteredSpecialPrice : regularTotal;
-  const discountAmount = hasValidSpecialPrice ? regularTotal - total : 0;
-  const discountPercent = regularTotal > 0 ? (discountAmount / regularTotal) * 100 : 0;
+  const priceAdjustmentAmount = hasValidSpecialPrice ? total - regularTotal : 0;
+  const priceAdjustmentPercent = regularTotal > 0 ? (priceAdjustmentAmount / regularTotal) * 100 : 0;
+  const discountAmount = Math.max(0, -priceAdjustmentAmount);
+  const discountPercent = priceAdjustmentAmount < 0 ? Math.abs(priceAdjustmentPercent) : 0;
 
   const reset = () => {
     setCustomer(BLANK_CUSTOMER);
@@ -144,7 +146,7 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
       return;
     }
     if (specialPrice.trim() && !hasValidSpecialPrice) {
-      setError('El precio especial debe ser válido y no superar el total normal');
+      setError('El precio especial debe ser un monto válido de hasta $100.000.000');
       return;
     }
     setSubmitting(true);
@@ -199,6 +201,8 @@ export function useQuickOrder(products: any[], onSuccess: () => void) {
     regularTotal,
     discountAmount,
     discountPercent,
+    priceAdjustmentAmount,
+    priceAdjustmentPercent,
     addProduct,
     updateQty,
     updateAddonQty,

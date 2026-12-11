@@ -19,7 +19,7 @@ export async function findTrackedOrder(authorization?: string) {
 
   const order = await OrderModel.findOne({
     _id: id, deleted: { $ne: true }, createdAt: { $gte: new Date(Date.now() - trackingDurationMs) },
-  }).select('customer.name customer.address delivery.address deliveryType deliveryPending deliveryCost paymentMethod status notes items subtotal discountAmount discountPercent couponDiscountType surcharge total couponCode').lean();
+  }).select('customer.name customer.address delivery.address deliveryType deliveryPending deliveryCost paymentMethod status notes items subtotal discountAmount discountPercent couponDiscountType specialPriceAdjustmentAmount specialPriceAdjustmentPercent surcharge total couponCode').lean();
   if (!order) return null;
 
   return {
@@ -48,6 +48,8 @@ export async function findTrackedOrder(authorization?: string) {
     subtotal: order.subtotal,
     discount: order.discountAmount ?? (order.subtotal * (order.discountPercent ?? 0)) / 100,
     couponDiscountType: order.couponDiscountType,
+    specialPriceAdjustmentAmount: order.specialPriceAdjustmentAmount ?? 0,
+    specialPriceAdjustmentPercent: order.specialPriceAdjustmentPercent ?? 0,
     surcharge: order.surcharge ?? 0,
     total: order.total,
     couponCode: order.couponCode ?? null,

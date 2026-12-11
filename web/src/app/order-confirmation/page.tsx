@@ -38,6 +38,8 @@ interface OrderSnapshot {
   subtotal: number;
   discount: number;
   couponDiscountType?: 'general' | 'second-unit';
+  specialPriceAdjustmentAmount: number;
+  specialPriceAdjustmentPercent: number;
   surcharge: number;
   total: number;
   couponCode: string | null;
@@ -273,6 +275,13 @@ export default function OrderConfirmationPage() {
               <div className="flex justify-between text-xs text-green-400">
                 <span>{order.couponDiscountType === 'second-unit' ? 'Descuento 2da unidad' : 'Descuento'} {order.couponCode && `(${order.couponCode})`}</span>
                 <span>−{formatPrice(order.discount)}</span>
+              </div>
+            )}
+
+            {order.specialPriceAdjustmentAmount > 0 && (
+              <div className="flex justify-between text-xs text-amber-400">
+                <span>Ajuste por precio especial{order.specialPriceAdjustmentPercent > 0 ? ` (+${order.specialPriceAdjustmentPercent.toFixed(2)}%)` : ''}</span>
+                <span>+{formatPrice(order.specialPriceAdjustmentAmount)}</span>
               </div>
             )}
 

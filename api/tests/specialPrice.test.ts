@@ -1,33 +1,53 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AppError } from '../src/utils/AppError'
-import { calculateSpecialPriceDiscount } from '../src/modules/orders/specialPrice'
+import { calculateSpecialPriceAdjustment } from '../src/modules/orders/specialPrice'
 
-test('calculates an agreed final price as a discount against the normal final total', () => {
-  assert.deepEqual(calculateSpecialPriceDiscount(20_000, 16_000), {
+test('calculates a special price below the normal final total as a discount', () => {
+  assert.deepEqual(calculateSpecialPriceAdjustment(20_000, 16_000), {
+    adjustmentAmount: -4_000,
+    adjustmentPercent: -20,
     discountAmount: 4_000,
     discountPercent: 20,
     total: 16_000,
   })
 })
 
-test('supports no discount and a zero final price', () => {
-  assert.deepEqual(calculateSpecialPriceDiscount(12_000, 12_000), {
+test('calculates a special price above the normal total as a positive adjustment', () => {
+  assert.deepEqual(calculateSpecialPriceAdjustment(20_000, 24_000), {
+    adjustmentAmount: 4_000,
+    adjustmentPercent: 20,
+    discountAmount: 0,
+    discountPercent: 0,
+    total: 24_000,
+  })
+})
+
+test('supports equal totals, zero prices, and a zero normal total', () => {
+  assert.deepEqual(calculateSpecialPriceAdjustment(12_000, 12_000), {
+    adjustmentAmount: 0,
+    adjustmentPercent: 0,
     discountAmount: 0,
     discountPercent: 0,
     total: 12_000,
   })
-  assert.deepEqual(calculateSpecialPriceDiscount(10_000, 0), {
+  assert.deepEqual(calculateSpecialPriceAdjustment(10_000, 0), {
+    adjustmentAmount: -10_000,
+    adjustmentPercent: -100,
     discountAmount: 10_000,
     discountPercent: 100,
     total: 0,
   })
+  assert.deepEqual(calculateSpecialPriceAdjustment(0, 500), {
+    adjustmentAmount: 500,
+    adjustmentPercent: 0,
+    discountAmount: 0,
+    discountPercent: 0,
+    total: 500,
+  })
 })
 
-test('rejects special prices above the normal total or invalid amounts', () => {
-  assert.throws(() => calculateSpecialPriceDiscount(10_000, 10_001), (error: unknown) =>
-    error instanceof AppError && error.statusCode === 400,
-  )
-  assert.throws(() => calculateSpecialPriceDiscount(Number.NaN, 5), AppError)
-  assert.throws(() => calculateSpecialPriceDiscount(10_000, -1), AppError)
+test('rejects invalid amounts', () => {
+  assert.throws(() => calculateSpecialPriceAdjustment(Number.NaN, 5), AppError)
+  assert.throws(() => calculateSpecialPriceAdjustment(10_000, -1), AppError)
 })

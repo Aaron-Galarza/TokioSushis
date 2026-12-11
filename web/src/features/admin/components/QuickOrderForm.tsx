@@ -44,6 +44,8 @@ export function QuickOrderForm({ products, addons, onSuccess }: Props) {
     regularTotal,
     discountAmount,
     discountPercent,
+    priceAdjustmentAmount,
+    priceAdjustmentPercent,
     addProduct,
     updateQty,
     updateAddonQty,
@@ -303,7 +305,7 @@ export function QuickOrderForm({ products, addons, onSuccess }: Props) {
                   <input
                     type="number"
                     min="0"
-                    max={regularTotal}
+                    max={100000000}
                     step="1"
                     inputMode="decimal"
                     value={specialPrice}
@@ -313,17 +315,19 @@ export function QuickOrderForm({ products, addons, onSuccess }: Props) {
                   />
                 </div>
                 <span className="mt-1 block text-[11px] text-white/35">
-                  Ingresá el total final acordado. El descuento se calcula y guarda automáticamente.
+                  Ingresá el total final acordado. La diferencia se calcula y guarda automáticamente.
                 </span>
-                {specialPrice.trim() !== '' && Number(specialPrice) > regularTotal && (
-                  <span className="mt-1 block text-[11px] text-red-400">No puede superar el total normal del pedido.</span>
-                )}
               </label>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="text-sm text-white/50">
                   {discountAmount > 0 && (
                     <p className="mb-1 text-xs text-emerald-400">
                       Precio normal ${regularTotal.toLocaleString('es-AR')} · Descuento {discountPercent.toFixed(2)}% (−${discountAmount.toLocaleString('es-AR')})
+                    </p>
+                  )}
+                  {priceAdjustmentAmount > 0 && (
+                    <p className="mb-1 text-xs text-amber-400">
+                      Precio normal ${regularTotal.toLocaleString('es-AR')} · Ajuste +${priceAdjustmentAmount.toLocaleString('es-AR')}{regularTotal > 0 ? ` (+${priceAdjustmentPercent.toFixed(2)}%)` : ''}
                     </p>
                   )}
                   Total final:{' '}

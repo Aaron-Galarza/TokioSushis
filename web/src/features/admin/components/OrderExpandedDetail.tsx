@@ -143,6 +143,7 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
 
       {order.couponCode && <p className="text-green-400 text-xs font-medium">Cupón: {order.couponCode} (−{order.discountPercent}%{order.couponDiscountType === 'second-unit' ? ' en 2da unidad' : ''}{couponProduct ? ` sobre ${couponProduct.title}` : ''})</p>}
       {!order.couponCode && order.discountAmount > 0 && <p className="text-green-400 text-xs font-medium">Precio especial: −${Number(order.discountAmount).toLocaleString('es-AR')} ({Number(order.discountPercent).toFixed(2)}%)</p>}
+      {order.specialPriceAdjustmentAmount > 0 && <p className="text-amber-400 text-xs font-medium">Ajuste de precio especial: +${Number(order.specialPriceAdjustmentAmount).toLocaleString('es-AR')}{order.specialPriceAdjustmentPercent > 0 ? ` (+${Number(order.specialPriceAdjustmentPercent).toFixed(2)}%)` : ''}</p>}
 
       <div className="flex gap-2 flex-wrap pt-1">
         {order.status !== 'cancelled' && order.status !== 'delivered' && transition && (

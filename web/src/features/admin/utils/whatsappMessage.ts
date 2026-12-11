@@ -80,6 +80,7 @@ Si faltó algo o hubo algún inconveniente, contanos por acá así podemos ayuda
     financialBreakdown = `Detalle de cuentas:\n` +
       `  - Subtotal: $${order.subtotal?.toLocaleString('es-AR')}\n` +
       (discountAmount > 0 ? `  - Descuento: -$${discountAmount.toLocaleString('es-AR')}\n` : '') +
+      (order.specialPriceAdjustmentAmount > 0 ? `  - Ajuste precio especial: +$${order.specialPriceAdjustmentAmount.toLocaleString('es-AR')}\n` : '') +
       (order.deliveryCost > 0 ? `  - Costo de envío: $${order.deliveryCost.toLocaleString('es-AR')}\n` : '') +
       (order.surcharge > 0 ? `  - Recargo Crédito (15%): +$${order.surcharge.toLocaleString('es-AR')}\n` : '') +
       `  Total Final: $${order.total?.toLocaleString('es-AR')}`;

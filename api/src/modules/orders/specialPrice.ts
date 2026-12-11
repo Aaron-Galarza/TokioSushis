@@ -1,24 +1,29 @@
 import { AppError } from '../../utils/AppError'
 
-export interface SpecialPriceDiscount {
+export interface SpecialPriceAdjustment {
+  adjustmentAmount: number
+  adjustmentPercent: number
   discountAmount: number
   discountPercent: number
   total: number
 }
 
-/** Turns an agreed final price into a persisted discount against the regular order total. */
-export const calculateSpecialPriceDiscount = (regularTotal: number, specialPrice: number): SpecialPriceDiscount => {
+/** Calculates a signed adjustment from the regular total to the agreed final price. */
+export const calculateSpecialPriceAdjustment = (regularTotal: number, specialPrice: number): SpecialPriceAdjustment => {
   if (!Number.isFinite(regularTotal) || regularTotal < 0 || !Number.isFinite(specialPrice) || specialPrice < 0) {
     throw new AppError(400, 'El precio especial debe ser un monto válido')
   }
-  if (specialPrice > regularTotal) {
-    throw new AppError(400, 'El precio especial no puede superar el total normal del pedido')
-  }
 
-  const discountAmount = Math.round((regularTotal - specialPrice) * 100) / 100
-  const discountPercent = regularTotal > 0
-    ? Math.round((discountAmount / regularTotal) * 10_000) / 100
+  const adjustmentAmount = Math.round((specialPrice - regularTotal) * 100) / 100
+  const adjustmentPercent = regularTotal > 0
+    ? Math.round((adjustmentAmount / regularTotal) * 10_000) / 100
     : 0
 
-  return { discountAmount, discountPercent, total: specialPrice }
+  return {
+    adjustmentAmount,
+    adjustmentPercent,
+    discountAmount: Math.max(0, -adjustmentAmount),
+    discountPercent: adjustmentAmount < 0 ? Math.abs(adjustmentPercent) : 0,
+    total: specialPrice,
+  }
 }

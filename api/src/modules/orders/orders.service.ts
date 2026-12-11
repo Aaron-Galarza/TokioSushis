@@ -14,7 +14,7 @@ import { CategoriaModel } from '../categorias/categorias.model'
 import { ProductModel } from '../productos/products.model'
 import { resolveProductConfiguration } from '../productos/productConfig.resolver'
 import { validateProductConfiguration } from '../productos/productOptions.service'
-import { calculateSpecialPriceDiscount } from './specialPrice'
+import { calculateSpecialPriceAdjustment } from './specialPrice'
 
 // Recargo del 15% por pago con tarjeta de crédito, sobre la base neta (subtotal - descuentos + envío)
 const applyCreditSurcharge = (baseTotal: number, paymentMethod: string): { total: number; surcharge: number } => {
@@ -147,6 +147,8 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
   let total = subTotal
   let discountPercent = 0
   let discountAmount = 0
+  let specialPriceAdjustmentAmount: number | undefined
+  let specialPriceAdjustmentPercent: number | undefined
   let couponProductId: string | undefined
   let couponDiscountType: 'general' | 'second-unit' | undefined
   if (orderData.couponCode) {
@@ -218,10 +220,12 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
 
   if (orderData.specialPrice !== undefined) {
     if (orderData.couponCode) throw new AppError(400, 'No se puede combinar un precio especial con un cupón')
-    const specialPrice = calculateSpecialPriceDiscount(total, orderData.specialPrice)
-    discountPercent = specialPrice.discountPercent
-    discountAmount = specialPrice.discountAmount
-    total = specialPrice.total
+    const priceAdjustment = calculateSpecialPriceAdjustment(total, orderData.specialPrice)
+    discountPercent = priceAdjustment.discountPercent
+    discountAmount = priceAdjustment.discountAmount
+    specialPriceAdjustmentAmount = priceAdjustment.adjustmentAmount
+    specialPriceAdjustmentPercent = priceAdjustment.adjustmentPercent
+    total = priceAdjustment.total
   }
 
   const orderPayload = {
@@ -234,6 +238,8 @@ const saveOrder = async (orderData: any, identity: { _id?: string; requestDigest
     couponProductId,
     couponDiscountType,
     specialPrice: orderData.specialPrice,
+    specialPriceAdjustmentAmount,
+    specialPriceAdjustmentPercent,
     discountPercent,
     discountAmount,
     subtotal:      subTotal,
@@ -318,10 +324,12 @@ export const update = async (
       const recalculated = applyCreditSurcharge(baseTotal, oldOrder.paymentMethod);
       updateData.surcharge = recalculated.surcharge;
       if (oldOrder.specialPrice !== undefined) {
-        const specialPrice = calculateSpecialPriceDiscount(recalculated.total, oldOrder.specialPrice)
-        updateData.discountAmount = specialPrice.discountAmount
-        updateData.discountPercent = specialPrice.discountPercent
-        updateData.total = specialPrice.total
+        const priceAdjustment = calculateSpecialPriceAdjustment(recalculated.total, oldOrder.specialPrice)
+        updateData.specialPriceAdjustmentAmount = priceAdjustment.adjustmentAmount
+        updateData.specialPriceAdjustmentPercent = priceAdjustment.adjustmentPercent
+        updateData.discountAmount = priceAdjustment.discountAmount
+        updateData.discountPercent = priceAdjustment.discountPercent
+        updateData.total = priceAdjustment.total
       } else {
         updateData.total = Math.max(0, recalculated.total);
       }
