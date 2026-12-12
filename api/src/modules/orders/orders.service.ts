@@ -15,6 +15,7 @@ import { ProductModel } from '../productos/products.model'
 import { resolveProductConfiguration } from '../productos/productConfig.resolver'
 import { validateProductConfiguration } from '../productos/productOptions.service'
 import { calculateSpecialPriceAdjustment } from './specialPrice'
+import { canTransitionOrderStatus } from './orderStatusTransitions'
 import type { CreateOrderInput, EditOrderInput, ManualOrderInput } from './orders.schema'
 
 type OrderInput = (CreateOrderInput | ManualOrderInput | EditOrderInput) & { requestId?: string; deliveryCost?: number }
@@ -353,11 +354,7 @@ export const update = async (
     if (!oldOrder || oldOrder.deleted) return null;
 
     const oldStatus = oldOrder.status;
-    const next: Partial<Record<OrderStatus, OrderStatus>> = {
-      pending: 'in-preparation', 'in-preparation': 'ready', ready: 'delivered',
-    }
-    if (newStatus && newStatus !== oldStatus && next[oldStatus] !== newStatus &&
-        !(newStatus === 'cancelled' && next[oldStatus])) {
+    if (newStatus && !canTransitionOrderStatus(oldStatus, newStatus)) {
       throw new AppError(409, 'Transición de pedido no permitida')
     }
     const updateData: Record<string, number | string | boolean> = {};

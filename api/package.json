@@ -7,6 +7,7 @@
     "build": "tsc",
     "test:phone": "tsx --test tests/phone.test.ts",
     "test:special-price": "tsx --test tests/specialPrice.test.ts",
+    "test:order-transitions": "tsx --test tests/orderStatusTransitions.test.ts",
     "test:whatsapp": "tsx --tsconfig ../web/tsconfig.json --test tests/whatsapp.test.ts",
     "start": "node dist/server.js",
     "seed": "tsx scripts/seed.ts"

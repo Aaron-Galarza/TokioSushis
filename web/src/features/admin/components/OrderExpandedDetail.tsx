@@ -1,8 +1,9 @@
 'use client';
 
-import { MapPin, Bike, Check, XCircle, ArrowRight, Pencil } from 'lucide-react';
+import { MapPin, Bike, Check, XCircle, ArrowRight, ArrowLeft, Pencil } from 'lucide-react';
 import { OrderItemList } from './ui/OrderItemList';
 import { formatOrderReadyWhatsAppLink } from '../utils/whatsappMessage';
+import { STATUS_PREVIOUS } from '@/constants/orderStatus';
 
 interface OrderExpandedDetailProps {
   order: any;
@@ -13,6 +14,7 @@ interface OrderExpandedDetailProps {
 }
 
 export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, onEdit }: OrderExpandedDetailProps) {
+  const previousTransition = STATUS_PREVIOUS[order.status as keyof typeof STATUS_PREVIOUS];
   const couponProduct = order.couponProductId
     ? order.items?.find((item: { productId?: string }) => String(item.productId) === String(order.couponProductId))
     : null;
@@ -82,6 +84,17 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
           >
             <ArrowRight className="w-3.5 h-3.5" />
             {transition.label}
+          </button>
+        )}
+        {previousTransition && (
+          <button
+            type="button"
+            onClick={() => onStatus(order._id, previousTransition.next)}
+            title={`Volver a ${previousTransition.label}`}
+            aria-label={`Volver a ${previousTransition.label}`}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-white/60 transition-colors hover:border-white/20 hover:bg-white/5 hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Volver
           </button>
         )}
         {onEdit && (order.status === 'pending' || order.status === 'in-preparation') && (
