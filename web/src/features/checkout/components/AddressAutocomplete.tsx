@@ -167,7 +167,7 @@ export const AddressAutocomplete = ({
                   onClick={handleUseRawText}
                   className="w-full px-4 py-2.5 rounded-xl bg-primary/15 hover:bg-primary/25 border border-primary/40 text-primary text-sm font-semibold transition-all active:scale-95"
                 >
-                  Usar el texto sin verificar ubicación
+                  Usar esta dirección de todos modos
                 </button>
             </div>
           )}
