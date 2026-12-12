@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { toWhatsAppPhone } from '../../web/src/lib/whatsappPhone';
 import { formatWhatsAppLink, formatOrderReadyWhatsAppLink } from '../../web/src/features/admin/utils/whatsappMessage';
+import { matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
 import { OrderRow } from '../../web/src/features/admin/components/OrdersRows';
 
 const webRequire = createRequire(path.resolve(__dirname, '../../web/package.json'));
@@ -93,6 +94,17 @@ test('el aviso de pedido listo omite el monto para transferencias', () => {
   assert.match(readyText('transferencia'), /Forma de Pago: Transferencia/);
   assert.doesNotMatch(readyText('transferencia'), /Monto a abonar/);
   assert.match(readyText('cash'), /Monto a abonar: \$18\.000/);
+});
+
+test('detecta altura exacta y descarta sugerencias de calle sin número o con otra altura', () => {
+  assert.equal(requestedHouseNumber('PIO XII 176'), '176');
+  assert.equal(requestedHouseNumber('Av. 9 de Julio 176'), '176');
+  assert.equal(requestedHouseNumber('PIO XII 176 bis'), '176 bis');
+  assert.equal(requestedHouseNumber('PIO XII'), null);
+  assert.equal(matchesRequestedHouseNumber('PIO XII 176, Resistencia, Chaco', '176'), true);
+  assert.equal(matchesRequestedHouseNumber('PIO XII 176 bis, Resistencia, Chaco', '176 bis'), true);
+  assert.equal(matchesRequestedHouseNumber('PIO XII, Resistencia, Chaco', '176'), false);
+  assert.equal(matchesRequestedHouseNumber('PIO XII 175, Resistencia, Chaco', '176'), false);
 });
 
 for (const phone of ['', '12345678', '123456789', '0000000000', 'abc', '3624123456/3794123456']) {

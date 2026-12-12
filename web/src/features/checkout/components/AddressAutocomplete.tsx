@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { MapPin, Loader2, Search, X, Map } from 'lucide-react';
 import { useAddressSearch, AddressResult } from '@/features/checkout/hooks/useAddressSearch';
+import { requestedHouseNumber } from '@/features/checkout/utils/addressMatch';
 import { MapPicker } from './MapPicker';
 
 interface Props {
@@ -27,6 +28,7 @@ export const AddressAutocomplete = ({
   const dropdownRef                   = useRef<HTMLDivElement>(null);
 
   const { results, loading } = useAddressSearch(isSelected ? '' : inputValue);
+  const houseNumber = requestedHouseNumber(inputValue);
 
   // Sincronizar si el padre limpia el valor
   useEffect(() => {
@@ -147,16 +149,26 @@ export const AddressAutocomplete = ({
               })}
             </ul>
           ) : (
-            <div className="p-4 flex flex-col gap-3">
-              <div className="text-center text-sm text-white/60">
-                No encontramos esa dirección, intentá con más detalle
-              </div>
-              <button
-                onClick={handleUseRawText}
-                className="w-full px-4 py-2.5 rounded-xl bg-primary/15 hover:bg-primary/25 border border-primary/40 text-primary text-sm font-semibold transition-all active:scale-95"
-              >
-                Usar esta dirección de todos modos
-              </button>
+              <div className="p-4 flex flex-col gap-3">
+                <div className="text-center text-sm text-white/60">
+                  {houseNumber ? 'No pudimos verificar esa altura exacta.' : 'No encontramos esa dirección, intentá con más detalle'}
+                </div>
+                {houseNumber && process.env.NEXT_PUBLIC_MAPBOX_TOKEN && (
+                  <button
+                    type="button"
+                    onClick={() => setIsMapOpen(true)}
+                    className="w-full px-4 py-2.5 rounded-xl bg-primary text-black text-sm font-semibold transition-all active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    <Map className="w-4 h-4" /> Elegir el punto exacto en el mapa
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleUseRawText}
+                  className="w-full px-4 py-2.5 rounded-xl bg-primary/15 hover:bg-primary/25 border border-primary/40 text-primary text-sm font-semibold transition-all active:scale-95"
+                >
+                  Usar el texto sin verificar ubicación
+                </button>
             </div>
           )}
         </div>
