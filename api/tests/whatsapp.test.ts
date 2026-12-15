@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { toWhatsAppPhone } from '../../web/src/lib/whatsappPhone';
 import { formatWhatsAppLink, formatOrderReadyWhatsAppLink } from '../../web/src/features/admin/utils/whatsappMessage';
-import { matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
+import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, searchAddress, matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
 import { OrderRow } from '../../web/src/features/admin/components/OrdersRows';
 
 const webRequire = createRequire(path.resolve(__dirname, '../../web/package.json'));
@@ -114,3 +114,43 @@ for (const phone of ['', '12345678', '123456789', '0000000000', 'abc', '36241234
     assert.equal(formatOrderReadyWhatsAppLink(phone, order), '#');
   });
 }
+
+test('reconoce Alvear con prefijo postal y rechaza otra calle o altura', () => {
+  const result = { placeName: 'BAF, Av. Alvear 231, H3500 Resistencia, Chaco, Argentina' };
+  for (const input of ['Avenida Alvear 231', 'Av. Alvear 231', 'Alvear al 231', 'Alvear 231, Resistencia']) {
+    assert.equal(requestedHouseNumber(input), '231');
+    assert.equal(matchAddress(result, searchAddress(input), '231')[0]?.placeName, result.placeName.slice(5));
+  }
+  assert.equal(requestedHouseNumber('Alvear 5'), '5');
+  assert.deepEqual(matchAddress(result, 'Belgrano 231', '231'), []);
+  assert.deepEqual(matchAddress(result, 'Alvear 23', '23'), []);
+  assert.deepEqual(matchAddress({ ...result, houseNumber: '232' }, 'Alvear 231', '231'), []);
+});
+
+test('normaliza abreviaturas y exige confirmar una posible errata', () => {
+  assert.equal(searchAddress('Avda. Sarmiento N° 152'), 'Avenida Sarmiento 152');
+  const candidate = { placeName: 'Avenida Sarmiento 152', approximate: false };
+  assert.equal(matchAddress(candidate, 'Sarmieto 152', '152')[0]?.approximate, true);
+  assert.deepEqual(matchAddress(candidate, 'Sarmieto 153', '153'), []);
+  assert.deepEqual(matchAddress(candidate, 'San Martín 152', '152'), []);
+});
+
+test('contrasta el nombre completo con la calle corta solo en la misma zona', () => {
+  const hint = { street: 'Avenida Carlos María de Alvear', lat: -27.455797, lng: -58.995611 };
+  const query = hint.street + ' 231';
+  assert.equal(localStreetQuery(query, '231', hint), 'alvear 231');
+  assert.equal(localStreetQuery(query, '231'), query);
+  assert.equal(sameBlock(hint, { lat: -27.4557803, lng: -58.9958065 }), true);
+  assert.equal(sameBlock(hint, { lat: -27.458, lng: -58.9958065 }), false);
+});
+
+test('Mapbox tiene prioridad con calle y altura verificadas aunque la confianza global sea baja', () => {
+  const exact = { street: 'matched', address_number: 'matched', confidence: 'low' };
+  const point = { accuracy: 'point' };
+  assert.ok(isMapboxPoint({ match_code: exact, coordinates: point }));
+  assert.ok(isMapboxPoint({ match_code: exact, coordinates: { accuracy: 'rooftop' } }));
+  assert.ok(!isMapboxPoint({ match_code: exact, coordinates: { accuracy: 'interpolated' } }));
+  assert.ok(!isMapboxPoint({ match_code: { ...exact, address_number: 'plausible' }, coordinates: point }));
+  assert.ok(!isMapboxPoint({ match_code: { ...exact, street: 'unmatched' }, coordinates: point }));
+  assert.ok(!isMapboxPoint());
+});
