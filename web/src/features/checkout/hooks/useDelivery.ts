@@ -17,10 +17,12 @@ export const useDelivery = () => {
   useEffect(() => {
     // [x] No se dispara si deliveryType === 'pickup' o si no hay coordenadas
     if (deliveryType === 'pickup' || !deliveryCoordinates) {
+      setLoading(false);
       setError(null);
       return;
     }
 
+    let active = true;
     const calculateCost = async () => {
       setLoading(true);
       setError(null);
@@ -31,6 +33,7 @@ export const useDelivery = () => {
         deliveryCoordinates.lng
       );
 
+      if (!active) return;
       if (response.success && response.data) {
         // [x] Al recibir la respuesta → llama a setDeliveryCost en el store
         setDeliveryCost(response.data.deliveryCost, response.data.distanceKm);
@@ -44,6 +47,7 @@ export const useDelivery = () => {
     };
 
     calculateCost();
+    return () => { active = false; };
   }, [deliveryCoordinates, deliveryType, setDeliveryCost]);
 
   return { loading, error };
