@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { toWhatsAppPhone } from '../../web/src/lib/whatsappPhone';
 import { formatWhatsAppLink, formatOrderReadyWhatsAppLink } from '../../web/src/features/admin/utils/whatsappMessage';
-import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, searchAddress, matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
+import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, searchAddress, matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
 import { OrderRow } from '../../web/src/features/admin/components/OrdersRows';
 
 const webRequire = createRequire(path.resolve(__dirname, '../../web/package.json'));
@@ -153,4 +153,16 @@ test('Mapbox tiene prioridad con calle y altura verificadas aunque la confianza 
   assert.ok(!isMapboxPoint({ match_code: { ...exact, address_number: 'plausible' }, coordinates: point }));
   assert.ok(!isMapboxPoint({ match_code: { ...exact, street: 'unmatched' }, coordinates: point }));
   assert.ok(!isMapboxPoint());
+});
+
+test('ofrece alternativas de Mapbox solo cuando no hay una coincidencia exacta', () => {
+  const nearby = { placeName: 'Pio XII 175, Resistencia', featureType: 'address', approximate: false };
+  const street = { placeName: 'Pio XII, Resistencia', featureType: 'street', approximate: false };
+  const city = { placeName: 'Resistencia', featureType: 'place', approximate: false };
+  const exact = { placeName: 'Pio XII 176, Resistencia', featureType: 'address', approximate: false };
+  assert.deepEqual(mapboxAddressSuggestions([nearby, street, city], 'Pio XII 176', '176'), [
+    { ...nearby, approximate: true }, { ...street, approximate: true },
+  ]);
+  assert.deepEqual(mapboxAddressSuggestions([nearby, exact], 'Pio XII 176', '176'), [exact]);
+  assert.deepEqual(mapboxAddressSuggestions([city], 'Pio XII 176', '176'), []);
 });

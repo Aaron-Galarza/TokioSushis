@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { PUBLIC_API_URL } from '@/lib/public-api-url';
-import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, requestedHouseNumber, searchAddress } from '../utils/addressMatch';
+import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, requestedHouseNumber, searchAddress } from '../utils/addressMatch';
 
 export interface AddressResult {
   placeName: string;
@@ -11,6 +11,7 @@ export interface AddressResult {
   provider?: 'google' | 'mapbox';
   approximate?: boolean;
   estimated?: boolean;
+  featureType?: string;
   lat?: number;
   lng?: number;
 }
@@ -79,7 +80,7 @@ export const useAddressSearch = (query: string, retry: { hint?: AddressResult } 
           url.searchParams.append('access_token', token);
           url.searchParams.append('country', 'ar');
           url.searchParams.append('language', 'es');
-          url.searchParams.append('types', 'address,place');
+          url.searchParams.append('types', 'address,street,place');
           url.searchParams.append('bbox', '-59.0526,-27.4915,-58.8953,-27.4022');
           url.searchParams.append('proximity', `${storeLng},${storeLat}`);
           url.searchParams.append('limit', '5');
@@ -92,6 +93,7 @@ export const useAddressSearch = (query: string, retry: { hint?: AddressResult } 
               const address = props?.context?.address;
               return {
                 provider: 'mapbox',
+                featureType: props?.feature_type,
                 placeName: props?.full_address || props?.name,
                 street: address?.street_name || props?.context?.street?.name,
                 houseNumber: address?.address_number,
@@ -108,7 +110,6 @@ export const useAddressSearch = (query: string, retry: { hint?: AddressResult } 
         if (signal.aborted) return;
         let finalResults = mappedResults;
         if (houseNumber) {
-          const match = (r: AddressResult) => matchAddress(r, trimmedQuery, houseNumber);
           if (retry) {
             const hint = retry.hint;
             const lookup = localStreetQuery(trimmedQuery, houseNumber, hint);
@@ -116,9 +117,7 @@ export const useAddressSearch = (query: string, retry: { hint?: AddressResult } 
             finalResults = google.flatMap(r => matchAddress(r, lookup, houseNumber))
               .filter(r => lookup === trimmedQuery || (hint && sameBlock(hint, r)));
           } else {
-            const candidates = mappedResults.flatMap(match);
-            const matching = candidates.filter(r => !r.approximate);
-            finalResults = matching.length ? matching : candidates;
+            finalResults = mapboxAddressSuggestions(mappedResults, trimmedQuery, houseNumber);
           }
         }
 

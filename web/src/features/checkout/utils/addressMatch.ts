@@ -59,6 +59,20 @@ export function matchAddress<T extends { placeName: string; street?: string; hou
   return [result]
 }
 
+// When no exact match exists, retain Mapbox's relevance order but require map confirmation.
+export function mapboxAddressSuggestions<T extends {
+  placeName: string; street?: string; houseNumber?: string;
+  approximate?: boolean; featureType?: string;
+}>(results: T[], query: string, number: string): T[] {
+  const candidates = results.flatMap(result => matchAddress(result, query, number))
+  const matching = candidates.filter(result => !result.approximate)
+  if (matching.length) return matching
+  if (candidates.length) return candidates
+  return results
+    .filter(result => result.featureType === 'address' || result.featureType === 'street')
+    .map(result => ({ ...result, approximate: true }))
+}
+
 // Cuando Mapbox identifica la calle completa, contrastar el apellido con
 // Google sin aceptar homónimos alejados del punto interpolado.
 type LocationHint = { street?: string; lat?: number; lng?: number }
