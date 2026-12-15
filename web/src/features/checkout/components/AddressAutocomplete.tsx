@@ -38,10 +38,6 @@ export const AddressAutocomplete = ({
   };
 
   const handleRetry = () => {
-    if (retry) {
-      openMap();
-      return;
-    }
     const hint = selection?.result ?? (results.length === 1 ? results[0] : undefined);
     setRetry({ hint });
     if (isSelected) {
@@ -120,10 +116,11 @@ export const AddressAutocomplete = ({
 
   const actions = (
     <div className="flex flex-col gap-1 p-2 text-sm">
-      {houseNumber && (!retry || process.env.NEXT_PUBLIC_MAPBOX_TOKEN) && (
+      {!retry && !loading && (
         <button type="button" onClick={handleRetry} disabled={loading}
-          className="min-h-11 px-2 text-primary font-semibold hover:underline disabled:opacity-50">
-          Esta no es mi dirección. Intentar otra vez
+          className="w-full min-h-14 rounded-xl border border-primary/50 bg-primary/15 px-4 py-3 text-center text-sm font-bold text-primary transition-colors hover:bg-primary/25 disabled:opacity-50">
+          {selection || results.length > 0 ? '¿No es tu dirección?' : '¿No encontraste tu dirección?'}
+          <span className="mt-1 block text-xs font-semibold">Tocá acá para buscar en Google Maps</span>
         </button>
       )}
       {process.env.NEXT_PUBLIC_MAPBOX_TOKEN && (

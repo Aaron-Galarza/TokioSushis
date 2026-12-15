@@ -9,8 +9,8 @@ export const google = asyncHandler(async (req: Request, res: Response) => {
   if (typeof rawQuery !== 'string') return sendSucces(res, []);
   const query = rawQuery.trim();
 
-  // Google es la alternativa paga: solo se habilita para búsquedas completas con altura.
-  if (query.length < 4 || query.length > 120 || !/[a-záéíóúüñ].*\s\d{1,6}[a-z]?(?:\s+bis)?$/i.test(query)) {
+  // Respaldo manual; también permite buscar una calle sin altura para ubicarla en el mapa.
+  if (query.length < 4 || query.length > 120 || !/[a-záéíóúüñ]{3}/i.test(query)) {
     return sendSucces(res, []);
   }
 

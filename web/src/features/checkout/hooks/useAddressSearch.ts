@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { PUBLIC_API_URL } from '@/lib/public-api-url';
-import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, mapboxFallbackQuery, requestedHouseNumber, searchAddress } from '../utils/addressMatch';
+import { isMapboxPoint, matchAddress, mapboxAddressSuggestions, mapboxFallbackQuery, requestedHouseNumber, searchAddress } from '../utils/addressMatch';
 
 export interface AddressResult {
   placeName: string;
@@ -120,16 +120,16 @@ export const useAddressSearch = (query: string, retry: { hint?: AddressResult } 
 
         if (signal.aborted) return;
         let finalResults = mappedResults;
-        if (houseNumber) {
-          if (retry) {
-            const hint = retry.hint;
-            const lookup = localStreetQuery(trimmedQuery, houseNumber, hint);
-            const google = await fetchGoogleGeocode(lookup, signal);
-            finalResults = google.flatMap(r => matchAddress(r, lookup, houseNumber))
-              .filter(r => lookup === trimmedQuery || (hint && sameBlock(hint, r)));
+        if (retry) {
+          if (houseNumber) {
+            const google = await fetchGoogleGeocode(trimmedQuery, signal);
+            finalResults = google.flatMap(r => matchAddress(r, trimmedQuery, houseNumber));
           } else {
-            finalResults = mapboxAddressSuggestions(mappedResults, trimmedQuery, houseNumber);
+            const google = await fetchGoogleGeocode(trimmedQuery, signal);
+            finalResults = google.map(result => ({ ...result, approximate: true }));
           }
+        } else if (houseNumber) {
+          finalResults = mapboxAddressSuggestions(mappedResults, trimmedQuery, houseNumber);
         }
 
         if (signal.aborted) return;
