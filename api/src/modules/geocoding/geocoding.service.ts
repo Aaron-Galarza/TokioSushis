@@ -2,14 +2,14 @@ import { GeocodingUsageModel } from './geocoding-usage.model'
 
 export interface GeocodeResult {
   placeName: string;
+  street?: string;
+  houseNumber?: string;
+  approximate: boolean;
   lat: number;
   lng: number;
 }
 
-// Cache de proceso: no guarda direcciones en la base de datos.
-const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const FAILURE_CACHE_TTL_MS = 60 * 1000;
-const cache = new Map<string, { expiresAt: number; results: GeocodeResult[] }>();
+// Solo compartimos consultas simultáneas. Nunca reutilizamos respuestas anteriores.
 const inFlight = new Map<string, Promise<GeocodeResult[]>>();
 const GEOGRAN_RESISTENCIA = { minLat: -27.4915, maxLat: -27.4022, minLng: -59.0526, maxLng: -58.8953 };
 
@@ -61,10 +61,7 @@ const normalizeQuery = (q: string): string => q
   .replace(/[\u0300-\u036f]/g, '')
   .replace(/\s+/g, ' ');
 
-const requestGoogleGeocode = async (query: string, key: string): Promise<GeocodeResult[]> => {
-  const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.results;
-  if (cached) cache.delete(key);
+const requestGoogleGeocode = async (query: string): Promise<GeocodeResult[]> => {
 
   const apiKey = process.env.GOOGLE_GEOCODING_KEY;
   if (!apiKey) {
@@ -78,7 +75,8 @@ const requestGoogleGeocode = async (query: string, key: string): Promise<Geocode
   }
 
   const url = new URL('https://maps.googleapis.com/maps/api/geocode/json');
-  url.searchParams.set('address', query.trim());
+  // bounds solo prioriza la zona y puede devolver otra provincia.
+  url.searchParams.set('address', query.trim() + ', Resistencia, Chaco');
   url.searchParams.set('key', apiKey);
   url.searchParams.set('region', 'ar');
   url.searchParams.set('language', 'es');
@@ -92,18 +90,19 @@ const requestGoogleGeocode = async (query: string, key: string): Promise<Geocode
     const data: any = await response.json();
 
     if (data.status === 'ZERO_RESULTS') {
-      cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, results: [] });
       return [];
     }
     if (data.status !== 'OK') {
       console.error('[GOOGLE_GEOCODING] status:', data.status, data.error_message || '');
-      cache.set(key, { expiresAt: Date.now() + FAILURE_CACHE_TTL_MS, results: [] });
       return [];
     }
 
     const results: GeocodeResult[] = (data.results || [])
       .map((r: any) => ({
         placeName: r.formatted_address,
+        street: r.address_components?.find((c: { types: string[] }) => c.types.includes('route'))?.long_name,
+        houseNumber: r.address_components?.find((c: { types: string[] }) => c.types.includes('street_number'))?.long_name,
+        approximate: Boolean(r.partial_match) || !['ROOFTOP', 'RANGE_INTERPOLATED'].includes(r.geometry?.location_type),
         lat: r.geometry?.location?.lat,
         lng: r.geometry?.location?.lng,
       }))
@@ -111,25 +110,20 @@ const requestGoogleGeocode = async (query: string, key: string): Promise<Geocode
         r.lat >= GEOGRAN_RESISTENCIA.minLat && r.lat <= GEOGRAN_RESISTENCIA.maxLat &&
         r.lng >= GEOGRAN_RESISTENCIA.minLng && r.lng <= GEOGRAN_RESISTENCIA.maxLng);
 
-    cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, results });
     return results;
-  } catch (error) {
-    console.error('[GOOGLE_GEOCODING] Error de red:', error);
-    cache.set(key, { expiresAt: Date.now() + FAILURE_CACHE_TTL_MS, results: [] });
+  } catch {
+    console.error('[GOOGLE_GEOCODING] Error de red');
     return [];
   }
 };
 
 export const googleGeocode = async (query: string): Promise<GeocodeResult[]> => {
   const key = normalizeQuery(query);
-  const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.results;
-  if (cached) cache.delete(key);
 
   const pending = inFlight.get(key);
   if (pending) return pending;
 
-  const request = requestGoogleGeocode(query, key);
+  const request = requestGoogleGeocode(query);
   inFlight.set(key, request);
   try {
     return await request;
