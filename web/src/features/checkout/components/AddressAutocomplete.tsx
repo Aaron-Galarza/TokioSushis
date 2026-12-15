@@ -1,7 +1,7 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import { MapPin, Loader2, Search, X, Map } from 'lucide-react';
-import { useAddressSearch, AddressResult } from '@/features/checkout/hooks/useAddressSearch';
+import { recordAddressEvent, useAddressSearch, AddressResult } from '@/features/checkout/hooks/useAddressSearch';
 import { requestedHouseNumber } from '@/features/checkout/utils/addressMatch';
 import { MapPicker } from './MapPicker';
 
@@ -23,17 +23,45 @@ export const AddressAutocomplete = ({
   const [inputValue, setInputValue]   = useState(value || '');
   const [isOpen, setIsOpen]           = useState(false);
   const [isSelected, setIsSelected]   = useState(!!value);
-  const [isMapOpen, setIsMapOpen]     = useState(false);
+  const [mapPoint, setMapPoint] = useState<Pick<AddressResult, "lat" | "lng"> | null>(null);
   const editingSelection = useRef(false);
   const dropdownRef                   = useRef<HTMLDivElement>(null);
 
-  const { results, loading } = useAddressSearch(isSelected ? '' : inputValue);
-  const houseNumber = requestedHouseNumber(inputValue);
+  const [retry, setRetry] = useState<{ hint?: AddressResult } | null>(null);
+  const [selection, setSelection] = useState<{ query: string; result: AddressResult } | null>(null);
+  const query = selection?.query ?? inputValue;
+  const { results, loading } = useAddressSearch(isSelected ? '' : inputValue, retry);
+  const houseNumber = requestedHouseNumber(query);
+  const openMap = () => {
+    const hint = selection?.result.provider === 'mapbox' ? selection.result : retry?.hint ?? results[0];
+    setMapPoint(hint?.provider === 'mapbox' ? hint : {});
+  };
+
+  const handleRetry = () => {
+    if (retry) {
+      openMap();
+      return;
+    }
+    const hint = selection?.result ?? (results.length === 1 ? results[0] : undefined);
+    setRetry({ hint });
+    if (isSelected) {
+      editingSelection.current = true;
+      setInputValue(query);
+      setSelection(null);
+      setIsSelected(false);
+      onClear();
+    }
+    setIsOpen(true);
+  };
 
   // Sincronizar si el padre limpia el valor
   useEffect(() => {
     if (!value) {
-      if (!editingSelection.current) setInputValue('');
+      if (!editingSelection.current) {
+        setInputValue('');
+        setSelection(null);
+        setRetry(null);
+      }
       setIsSelected(false);
     }
     editingSelection.current = false;
@@ -50,6 +78,8 @@ export const AddressAutocomplete = ({
   }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setRetry(null);
+    setSelection(null);
     setInputValue(e.target.value);
     setIsOpen(true);
     if (isSelected) {
@@ -60,28 +90,55 @@ export const AddressAutocomplete = ({
   };
 
   const handleSelect = (result: AddressResult) => {
+    setSelection({ query, result });
     setInputValue(result.placeName);
     setIsSelected(true);
     setIsOpen(false);
     onChange(result);
   };
 
-  // Confirmar el texto escrito tal cual, sin coordenadas (Mapbox no lo encontró)
+  // Conservar el texto original y descartar cualquier cálculo anterior.
   const handleUseRawText = () => {
-    const raw = inputValue.trim();
+    const raw = query.trim();
     if (!raw) return;
+    recordAddressEvent('manual');
     handleSelect({ placeName: raw });
   };
 
   const handleClear = () => {
+    setRetry(null);
+    setSelection(null);
     setInputValue('');
     setIsSelected(false);
     onClear();
   };
 
   const handleMapSelect = (lat: number, lng: number, placeName: string) => {
-    handleSelect({ placeName, lat, lng });
+    recordAddressEvent('pin');
+    handleSelect({ placeName, lat, lng, provider: 'mapbox' });
   };
+
+  const actions = (
+    <div className="flex flex-col gap-1 p-2 text-sm">
+      {houseNumber && (!retry || process.env.NEXT_PUBLIC_MAPBOX_TOKEN) && (
+        <button type="button" onClick={handleRetry} disabled={loading}
+          className="min-h-11 px-2 text-primary font-semibold hover:underline disabled:opacity-50">
+          Esta no es mi dirección. Intentar otra vez
+        </button>
+      )}
+      {process.env.NEXT_PUBLIC_MAPBOX_TOKEN && (
+        <button type="button" onClick={openMap}
+          className="flex items-center justify-center gap-2 min-h-11 px-3 rounded-xl bg-primary text-black font-semibold">
+          <Map className="w-4 h-4" /> Elegir el punto exacto en el mapa
+        </button>
+      )}
+      <button type="button" onClick={handleUseRawText}
+        className="min-h-11 px-3 rounded-xl bg-primary/15 border border-primary/40 text-primary font-semibold">
+        Usar esta dirección de todos modos
+        <span className="block text-xs font-normal">Sin ubicación · Envío a coordinar</span>
+      </button>
+    </div>
+  );
 
   return (
     <div className="relative w-full" ref={dropdownRef}>
@@ -101,7 +158,7 @@ export const AddressAutocomplete = ({
         />
         <div className="absolute inset-y-0 right-3 flex items-center gap-2">
           {process.env.NEXT_PUBLIC_MAPBOX_TOKEN && <button
-            onClick={() => setIsMapOpen(true)}
+            type="button" onClick={openMap}
             className="text-white/40 hover:text-primary transition-colors p-1"
             title="Seleccionar desde el mapa"
           >
@@ -109,7 +166,7 @@ export const AddressAutocomplete = ({
           </button>}
           {inputValue && (
             <button
-              onClick={handleClear}
+              type="button" onClick={handleClear}
               className="text-white/40 hover:text-white/90 transition-colors p-1"
             >
               <X className="w-4 h-4" />
@@ -118,11 +175,12 @@ export const AddressAutocomplete = ({
         </div>
       </div>
 
-      {isOpen && inputValue.length >= 4 && !isSelected && (
-        <div className="absolute z-50 w-full mt-2 bg-zinc-900 border border-white/10 rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+      {isSelected && selection && actions}
+      {isOpen && inputValue.trim().length >= 4 && !isSelected && (
+        <div className="absolute z-50 w-full mt-2 bg-zinc-900 border border-white/10 rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] max-h-[65dvh] overflow-y-auto">
           {loading ? (
             <div className="p-4 text-center text-xs text-white/50 flex items-center justify-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" /> Buscando direcciones...
+              <Loader2 className="w-4 h-4 animate-spin" /> {retry ? 'Buscando en Google Maps…' : 'Buscando direcciones…'}
             </div>
           ) : results.length > 0 ? (
             <ul className="max-h-60 overflow-y-auto">
@@ -133,12 +191,23 @@ export const AddressAutocomplete = ({
                 return (
                   <li key={`${result.lat}-${result.lng}-${index}`}>
                     <button
-                      onClick={() => handleSelect(result)}
+                      type="button"
+                      onClick={() => result.approximate && process.env.NEXT_PUBLIC_MAPBOX_TOKEN
+                        ? setMapPoint(result.provider === 'google' ? {} : result) : handleSelect(result)}
                       className="w-full text-left px-4 py-3 min-h-[48px] hover:bg-white/5 transition-colors flex items-center gap-3 border-b border-white/5 last:border-0 group"
                     >
                       <MapPin className="w-4 h-4 text-primary shrink-0 group-hover:scale-110 transition-transform" />
                       <div className="flex flex-col min-w-0">
                         <span className="text-sm font-semibold text-white/90 truncate">{mainText}</span>
+                        {result.provider === 'google' && (
+                          <span translate="no" className="text-xs text-white/80">Google Maps</span>
+                        )}
+                        {result.estimated && !result.approximate && (
+                          <span className="text-xs text-primary">Altura estimada · Revisá el punto en el mapa</span>
+                        )}
+                        {result.approximate && (
+                          <span className="text-xs text-primary">Ubicación aproximada · Marcá el punto exacto</span>
+                        )}
                         {secondaryText && (
                           <span className="text-xs text-white/50 truncate">{secondaryText}</span>
                         )}
@@ -149,34 +218,21 @@ export const AddressAutocomplete = ({
               })}
             </ul>
           ) : (
-              <div className="p-4 flex flex-col gap-3">
-                <div className="text-center text-sm text-white/60">
-                  {houseNumber ? 'No pudimos verificar esa altura exacta.' : 'No encontramos esa dirección, intentá con más detalle'}
-                </div>
-                {houseNumber && process.env.NEXT_PUBLIC_MAPBOX_TOKEN && (
-                  <button
-                    type="button"
-                    onClick={() => setIsMapOpen(true)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-primary text-black text-sm font-semibold transition-all active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    <Map className="w-4 h-4" /> Elegir el punto exacto en el mapa
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleUseRawText}
-                  className="w-full px-4 py-2.5 rounded-xl bg-primary/15 hover:bg-primary/25 border border-primary/40 text-primary text-sm font-semibold transition-all active:scale-95"
-                >
-                  Usar esta dirección de todos modos
-                </button>
+            <div role="status" className="px-4 pt-4 text-center text-sm text-white/70">
+              {retry ? 'Google Maps no pudo confirmar la dirección. Marcá el punto en el mapa.'
+                : houseNumber ? 'No encontramos esa altura. Probá otra vez con Google Maps.'
+                : 'Ingresá la calle y la altura para buscar tu dirección.'}
             </div>
           )}
+          {actions}
         </div>
       )}
 
       <MapPicker
-        isOpen={isMapOpen}
-        onClose={() => setIsMapOpen(false)}
+        isOpen={Boolean(mapPoint)}
+        initialLat={mapPoint?.lat}
+        initialLng={mapPoint?.lng}
+        onClose={() => setMapPoint(null)}
         onSelectCoordinates={handleMapSelect}
       />
     </div>

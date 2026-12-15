@@ -54,7 +54,8 @@ export const MapPicker = ({
         .setLngLat([initialLng, initialLat])
         .addTo(map.current);
 
-      setSelectedCoords({ lat: initialLat, lng: initialLng });
+      // El centro inicial no es una dirección confirmada.
+      setSelectedCoords(null);
 
       // Click en el mapa para mover marcador
       map.current.on('click', (e) => {
@@ -112,6 +113,7 @@ export const MapPicker = ({
         types: 'address',
       }).toString();
       const response = await fetch(url, {
+        cache: 'no-store',
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
       if (!response.ok) throw new Error('No se pudo consultar la dirección');

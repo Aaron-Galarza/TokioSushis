@@ -15,7 +15,7 @@ export const CheckoutAddressAdapter = () => {
 
   const handleChange = (result: AddressResult) => {
     if (result.lat !== undefined && result.lng !== undefined) {
-      setDeliveryAddress(result.placeName, { lat: result.lat, lng: result.lng });
+      setDeliveryAddress(result.placeName, { lat: result.lat, lng: result.lng }, result.provider);
     } else {
       // Dirección libre sin geolocalizar: limpiamos costo/distancia previos
       clearDelivery();

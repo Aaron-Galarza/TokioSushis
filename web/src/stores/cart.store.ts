@@ -41,6 +41,7 @@ interface CartState {
   paymentMethod: 'cash' | 'debito' | 'credito' | 'transferencia' | null; // 💳 Sincronizado
   coupon: Coupon | null;
   deliveryAddress: string;
+  deliveryProvider?: 'mapbox' | 'google';
   deliveryCoordinates: { lat: number; lng: number } | null;
   distanceKm: number;
   deliveryCost: number;
@@ -56,7 +57,7 @@ interface CartState {
   setPaymentMethod: (method: 'cash' | 'debito' | 'credito' | 'transferencia' | null) => void; // 💳 Sincronizado
   setCoupon: (coupon: Coupon) => void;
   clearCoupon: () => void;
-  setDeliveryAddress: (address: string, coords: { lat: number; lng: number } | null) => void;
+  setDeliveryAddress: (address: string, coords: { lat: number; lng: number } | null, provider?: 'mapbox' | 'google') => void;
   setDeliveryCost: (cost: number, distanceKm: number) => void;
   clearDelivery: () => void;
 
@@ -152,9 +153,9 @@ export const useCartStore = create<CartState>()(
       setPaymentMethod: (method) => set({ paymentMethod: method }),
       setCoupon: (coupon) => set({ coupon }),
       clearCoupon: () => set({ coupon: null }),
-      setDeliveryAddress: (addr, coords) => set({ deliveryAddress: addr, deliveryCoordinates: coords }),
+      setDeliveryAddress: (addr, coords, provider) => set({ deliveryProvider: provider, deliveryAddress: addr, deliveryCoordinates: coords }),
       setDeliveryCost: (cost, dist) => set({ deliveryCost: cost, distanceKm: dist }),
-      clearDelivery: () => set({ deliveryAddress: '', deliveryCoordinates: null, distanceKm: 0, deliveryCost: 0 }),
+      clearDelivery: () => set({ deliveryProvider: undefined, deliveryAddress: '', deliveryCoordinates: null, distanceKm: 0, deliveryCost: 0 }),
 
       // 🧮 MOTOR DE CÁLCULO ACTUALIZADO
       getTotals: () => {

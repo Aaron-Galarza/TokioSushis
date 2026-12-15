@@ -2,58 +2,52 @@
 
 import { useState, useEffect } from 'react';
 import { PUBLIC_API_URL } from '@/lib/public-api-url';
-import { matchesRequestedHouseNumber, requestedHouseNumber } from '../utils/addressMatch';
+import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, requestedHouseNumber, searchAddress } from '../utils/addressMatch';
 
 export interface AddressResult {
   placeName: string;
-  /** Opcional: cuando Mapbox no encuentra la dirección, el usuario puede confirmar el texto sin coordenadas */
+  street?: string;
+  houseNumber?: string;
+  provider?: 'google' | 'mapbox';
+  approximate?: boolean;
+  estimated?: boolean;
   lat?: number;
   lng?: number;
 }
 
-const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
-const searchCache = new Map<string, { expiresAt: number; results: AddressResult[] }>();
-
-const readSearchCache = (key: string) => {
-  const cached = searchCache.get(key);
-  if (!cached) return null;
-  if (cached.expiresAt <= Date.now()) {
-    searchCache.delete(key);
-    return null;
-  }
-  return cached.results;
-};
-
-const writeSearchCache = (key: string, results: AddressResult[]) => {
-  if (searchCache.size >= 150) searchCache.delete(searchCache.keys().next().value!);
-  searchCache.set(key, { expiresAt: Date.now() + SEARCH_CACHE_TTL_MS, results });
-};
-
-// 🛟 Fallback con Google Geocoding a través del backend (la key queda en el server).
-// Solo se llama cuando Mapbox no encontró nada y la consulta tiene altura,
-// para ahorrar la cuota gratuita de Google.
-const fetchGoogleGeocode = async (query: string, signal: AbortSignal): Promise<AddressResult[]> => {
+async function fetchJson(url: URL, signal: AbortSignal, timeout: number) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort);
+  const timer = setTimeout(abort, timeout);
   try {
-    const url = new URL(`${PUBLIC_API_URL}/geocoding/google`);
-    url.searchParams.append('query', query);
-
-    const response = await fetch(url.toString(), { signal });
-    if (!response.ok) return [];
-
-    const json = await response.json();
-    const data = json?.data ?? [];
-    return (Array.isArray(data) ? data : []).map((r: any) => ({
-      placeName: r.placeName,
-      lat: r.lat,
-      lng: r.lng,
-    }));
-  } catch (error: any) {
-    if (error?.name === 'AbortError') throw error;
-    return [];
+    const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
   }
+}
+
+const fetchGoogleGeocode = async (query: string, signal: AbortSignal): Promise<AddressResult[]> => {
+  const url = new URL(`${PUBLIC_API_URL}/geocoding/google`, window.location.origin);
+  url.searchParams.set('query', query);
+  const data = (await fetchJson(url, signal, 6500))?.data;
+  return Array.isArray(data) ? data.filter((r: AddressResult) =>
+    typeof r?.placeName === 'string' && Number.isFinite(r.lat) && Number.isFinite(r.lng)).map((r: AddressResult) => ({ ...r, provider: 'google' })) : [];
 };
 
-export const useAddressSearch = (query: string) => {
+// Contadores de diagnóstico de esta pestaña, sin consultas ni coordenadas.
+export function recordAddressEvent(event: 'google' | 'mapbox' | 'missing' | 'pin' | 'manual') {
+  try {
+    const key = 'address.search.' + event;
+    sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key)) + 1));
+  } catch { /* El almacenamiento privado puede estar deshabilitado. */ }
+}
+
+export const useAddressSearch = (query: string, retry: { hint?: AddressResult } | null) => {
   const [results, setResults] = useState<AddressResult[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -69,23 +63,15 @@ export const useAddressSearch = (query: string) => {
     const signal = controller.signal;
 
     const fetchAddresses = async () => {
-      setLoading(true);
       try {
-        const trimmedQuery = query.trim();
-        const cacheKey = trimmedQuery.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ');
-        const cachedResults = readSearchCache(cacheKey);
-        if (cachedResults) {
-          setResults(cachedResults);
-          return;
-        }
-
+        const trimmedQuery = requestedHouseNumber(query) ? searchAddress(query) : query.trim();
         const houseNumber = requestedHouseNumber(trimmedQuery);
         const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
         const storeLng = Number(process.env.NEXT_PUBLIC_STORE_LNG) || -58.9630312;
         const storeLat = Number(process.env.NEXT_PUBLIC_STORE_LAT) || -27.4379852;
 
         let mappedResults: AddressResult[] = [];
-        if (token) {
+        if (token && !retry) {
           const url = new URL('https://api.mapbox.com/search/geocode/v6/forward');
           // Cerramos el número para que Mapbox no lo trate como un prefijo parcial.
           const finalQuery = houseNumber ? `${trimmedQuery} ` : trimmedQuery;
@@ -99,42 +85,51 @@ export const useAddressSearch = (query: string) => {
           url.searchParams.append('limit', '5');
           url.searchParams.append('autocomplete', 'true');
 
-          const response = await fetch(url.toString(), { signal });
-          if (response.ok) {
-            const data = await response.json();
-            if (Array.isArray(data.features)) {
-              mappedResults = data.features.map((feature: any) => {
-                const props = feature.properties;
-                return {
-                  placeName: props.full_address || `${props.name}${props.place_formatted ? ', ' + props.place_formatted : ''}`,
-                  lng: feature.geometry.coordinates[0],
-                  lat: feature.geometry.coordinates[1],
-                };
-              }).filter((result: AddressResult) => typeof result.lat === 'number' && typeof result.lng === 'number');
-            }
-          } else {
-            console.warn('[ADDRESS_SEARCH] Mapbox respondió con error:', response.status);
-          }
-        }
-
-        let finalResults = mappedResults;
-        if (houseNumber) {
-          // Google se consulta solo cuando Mapbox no pudo validar la altura exacta.
-          const exactMapboxResults = mappedResults.filter(result => matchesRequestedHouseNumber(result.placeName, houseNumber));
-          if (exactMapboxResults.length > 0) {
-            finalResults = exactMapboxResults;
-          } else {
-            const googleResults = await fetchGoogleGeocode(trimmedQuery, signal);
-            finalResults = googleResults.filter(result => matchesRequestedHouseNumber(result.placeName, houseNumber));
+          const data = await fetchJson(url, signal, 3500);
+          if (Array.isArray(data?.features)) {
+            mappedResults = data.features.map((feature: any) => {
+              const props = feature?.properties;
+              const address = props?.context?.address;
+              return {
+                provider: 'mapbox',
+                placeName: props?.full_address || props?.name,
+                street: address?.street_name || props?.context?.street?.name,
+                houseNumber: address?.address_number,
+                estimated: !isMapboxPoint(props),
+                approximate: !houseNumber || props?.match_code?.street === 'unmatched'
+                  || props?.match_code?.address_number === 'unmatched',
+                lng: feature?.geometry?.coordinates?.[0],
+                lat: feature?.geometry?.coordinates?.[1],
+              };
+            }).filter((r: AddressResult) => typeof r.placeName === 'string' && Number.isFinite(r.lat) && Number.isFinite(r.lng));
           }
         }
 
         if (signal.aborted) return;
-        writeSearchCache(cacheKey, finalResults);
+        let finalResults = mappedResults;
+        if (houseNumber) {
+          const match = (r: AddressResult) => matchAddress(r, trimmedQuery, houseNumber);
+          if (retry) {
+            const hint = retry.hint;
+            const lookup = localStreetQuery(trimmedQuery, houseNumber, hint);
+            const google = await fetchGoogleGeocode(lookup, signal);
+            finalResults = google.flatMap(r => matchAddress(r, lookup, houseNumber))
+              .filter(r => lookup === trimmedQuery || (hint && sameBlock(hint, r)));
+          } else {
+            const candidates = mappedResults.flatMap(match);
+            const matching = candidates.filter(r => !r.approximate);
+            finalResults = matching.length ? matching : candidates;
+          }
+        }
+
+        if (signal.aborted) return;
+        if (houseNumber) {
+          recordAddressEvent(finalResults.length ? (finalResults[0].provider === 'google' ? 'google' : 'mapbox') : 'missing');
+        }
         setResults(finalResults);
       } catch (error: any) {
-        if (error.name === 'AbortError') return;
-        console.error('Error fetching addresses:', error);
+        if (signal.aborted || error.name === 'AbortError') return;
+        console.warn('No se pudo buscar la dirección');
         setResults([]);
       } finally {
         if (!signal.aborted) {
@@ -144,15 +139,17 @@ export const useAddressSearch = (query: string) => {
     };
 
     // Debounce para limitar consultas repetidas mientras se escribe.
+    setResults([]);
+    setLoading(true);
     const timeoutId = setTimeout(() => {
       fetchAddresses();
-    }, 500);
+    }, retry ? 0 : 500);
 
     return () => {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [query]);
+  }, [query, retry]);
 
   return { results, loading };
 };

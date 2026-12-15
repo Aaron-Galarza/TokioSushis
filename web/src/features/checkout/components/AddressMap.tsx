@@ -12,11 +12,12 @@ export const AddressMap = () => {
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);
   
-  const { deliveryCoordinates, deliveryType } = useCartStore();
+  const { deliveryCoordinates, deliveryType, deliveryProvider } = useCartStore();
+  const google = deliveryProvider === 'google';
 
   useEffect(() => {
     // Limpiar mapa cuando cambia a pickup o no hay coordenadas
-    if (!process.env.NEXT_PUBLIC_MAPBOX_TOKEN || deliveryType === 'pickup' || !deliveryCoordinates) {
+    if (google || !process.env.NEXT_PUBLIC_MAPBOX_TOKEN || deliveryType === 'pickup' || !deliveryCoordinates) {
       if (map.current) {
         map.current.remove();
         map.current = null;
@@ -57,7 +58,17 @@ export const AddressMap = () => {
       marker.current?.setLngLat([deliveryCoordinates.lng, deliveryCoordinates.lat]);
       map.current.resize();
     }
-  }, [deliveryCoordinates, deliveryType]);
+  }, [deliveryCoordinates, deliveryType, google]);
+
+  if (google && deliveryType !== 'pickup' && deliveryCoordinates) {
+    const { lat, lng } = deliveryCoordinates;
+    return (
+      <a className="block mt-4 text-sm text-primary underline" target="_blank" rel="noopener noreferrer"
+        href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}>
+        Ver ubicación en Google Maps
+      </a>
+    );
+  }
 
   if (!process.env.NEXT_PUBLIC_MAPBOX_TOKEN || deliveryType === 'pickup' || !deliveryCoordinates) {
     return null;
