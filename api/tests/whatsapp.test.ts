@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { toWhatsAppPhone } from '../../web/src/lib/whatsappPhone';
 import { formatWhatsAppLink, formatOrderReadyWhatsAppLink } from '../../web/src/features/admin/utils/whatsappMessage';
-import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, searchAddress, matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
+import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, mapboxFallbackQuery, searchAddress, matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
 import { OrderRow } from '../../web/src/features/admin/components/OrdersRows';
 
 const webRequire = createRequire(path.resolve(__dirname, '../../web/package.json'));
@@ -165,4 +165,11 @@ test('ofrece alternativas de Mapbox solo cuando no hay una coincidencia exacta',
   ]);
   assert.deepEqual(mapboxAddressSuggestions([nearby, exact], 'Pio XII 176', '176'), [exact]);
   assert.deepEqual(mapboxAddressSuggestions([city], 'Pio XII 176', '176'), []);
+});
+
+test('simplifica la búsqueda de Mapbox solo cuando puede evitar repetir la misma consulta', () => {
+  assert.equal(mapboxFallbackQuery('Av. Alvear 231'), 'Alvear');
+  assert.equal(mapboxFallbackQuery('Liniers 176'), 'Liniers');
+  assert.equal(mapboxFallbackQuery('Av Alvear'), 'Alvear');
+  assert.equal(mapboxFallbackQuery('Liniers'), null);
 });

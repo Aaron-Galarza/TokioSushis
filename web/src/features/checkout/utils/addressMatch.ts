@@ -18,6 +18,15 @@ const splitNumber = (query: string) =>
 export const requestedHouseNumber = (query: string) =>
   splitNumber(searchAddress(query))?.[2] ?? null
 
+// A second Mapbox query can find the street when the complete address has no match.
+export function mapboxFallbackQuery(query: string): string | null {
+  const normalized = searchAddress(query)
+  const number = requestedHouseNumber(normalized)
+  const street = number ? normalized.replace(/\s+\d{1,6}[a-z]?(?:\s+bis)?$/i, '').trim() : normalized
+  const shortened = street.replace(/^avenida\s+/i, '').trim()
+  return shortened.length >= 4 && shortened.toLowerCase() !== query.trim().toLowerCase() ? shortened : null
+}
+
 // Compatibilidad con respuestas anteriores, incluso con prefijo postal.
 const addressPart = (name: string, number: string) =>
   name.split(',').map(part => part.trim()).find(part => splitNumber(part)?.[2] === number)

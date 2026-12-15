@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { PUBLIC_API_URL } from '@/lib/public-api-url';
-import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, requestedHouseNumber, searchAddress } from '../utils/addressMatch';
+import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, mapboxFallbackQuery, requestedHouseNumber, searchAddress } from '../utils/addressMatch';
 
 export interface AddressResult {
   placeName: string;
@@ -86,9 +86,9 @@ export const useAddressSearch = (query: string, retry: { hint?: AddressResult } 
           url.searchParams.append('limit', '5');
           url.searchParams.append('autocomplete', 'true');
 
-          const data = await fetchJson(url, signal, 3500);
-          if (Array.isArray(data?.features)) {
-            mappedResults = data.features.map((feature: any) => {
+          const mapFeatures = (data: any, fallback = false): AddressResult[] => {
+            if (!Array.isArray(data?.features)) return [];
+            return data.features.map((feature: any) => {
               const props = feature?.properties;
               const address = props?.context?.address;
               return {
@@ -98,12 +98,23 @@ export const useAddressSearch = (query: string, retry: { hint?: AddressResult } 
                 street: address?.street_name || props?.context?.street?.name,
                 houseNumber: address?.address_number,
                 estimated: !isMapboxPoint(props),
-                approximate: !houseNumber || props?.match_code?.street === 'unmatched'
+                approximate: fallback || !houseNumber || props?.match_code?.street === 'unmatched'
                   || props?.match_code?.address_number === 'unmatched',
                 lng: feature?.geometry?.coordinates?.[0],
                 lat: feature?.geometry?.coordinates?.[1],
               };
             }).filter((r: AddressResult) => typeof r.placeName === 'string' && Number.isFinite(r.lat) && Number.isFinite(r.lng));
+          };
+          const data = await fetchJson(url, signal, 3500);
+          mappedResults = mapFeatures(data);
+          const usefulResults = houseNumber
+            ? mapboxAddressSuggestions(mappedResults, trimmedQuery, houseNumber)
+            : mappedResults.filter(result => result.featureType === 'address' || result.featureType === 'street');
+          const fallbackQuery = mapboxFallbackQuery(trimmedQuery);
+          if (!signal.aborted && usefulResults.length === 0 && fallbackQuery) {
+            url.searchParams.set('q', fallbackQuery);
+            const fallbackData = await fetchJson(url, signal, 3500);
+            mappedResults = mapFeatures(fallbackData, true);
           }
         }
 
