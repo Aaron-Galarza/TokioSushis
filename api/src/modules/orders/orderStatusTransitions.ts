@@ -9,7 +9,6 @@ const nextStatus: Partial<Record<OrderStatus, OrderStatus>> = {
 const previousStatus: Partial<Record<OrderStatus, OrderStatus>> = {
   'in-preparation': 'pending',
   ready: 'in-preparation',
-  delivered: 'ready',
 }
 
 export const canTransitionOrderStatus = (current: OrderStatus, next: OrderStatus): boolean => {

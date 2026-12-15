@@ -68,5 +68,4 @@ export const STATUS_TRANSITIONS: Partial<Record<OrderStatusKey, { label: string;
 export const STATUS_PREVIOUS: Partial<Record<OrderStatusKey, { label: string; next: OrderStatusKey }>> = {
   'in-preparation': { label: 'Pendiente',    next: 'pending' },
   ready:            { label: 'En Proceso',   next: 'in-preparation' },
-  delivered:        { label: 'Terminado',    next: 'ready' },
 };
