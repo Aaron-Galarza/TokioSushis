@@ -14,6 +14,7 @@ export function ConfigTab() {
     schedule, setSchedule, schedSaved, saveSchedule,
     banner, setBanner, bannerSaved, setBannerSaved, bannerSaving, bannerError, saveBanner,
     isRaining, extraRain, setExtraRain, toggleRain, rainSaving, rainError,
+    freeDelivery, freeDeliverySaving, freeDeliveryError, toggleFreeDelivery,
     ranges, nRange, setNRange, rErr, addRange, deleteRange,
     reload,
   } = useAdminConfig();
@@ -42,6 +43,10 @@ export function ConfigTab() {
           saveSchedule={saveSchedule}
         />
         <RangesSection
+          freeDelivery={freeDelivery}
+          freeDeliverySaving={freeDeliverySaving}
+          freeDeliveryError={freeDeliveryError}
+          toggleFreeDelivery={toggleFreeDelivery}
           ranges={ranges}
           nRange={nRange}
           setNRange={setNRange}

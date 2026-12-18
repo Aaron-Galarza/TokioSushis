@@ -10,6 +10,7 @@ const quoteLimiter = rateLimit({ windowMs: 60000, limit: 30, standardHeaders: tr
 const router = Router();
 
 router.post('/calculate', quoteLimiter, validate(calculateDeliverySchema), ctrl.calculate);
+router.get('/pricing-status', quoteLimiter, ctrl.getPricingStatus);
 
 router.get('/config',           isAdmin, ctrl.getConfig);
 router.put('/config',           isAdmin, validate(updateConfigSchema), ctrl.updateConfig);

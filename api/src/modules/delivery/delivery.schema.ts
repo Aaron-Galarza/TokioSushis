@@ -14,6 +14,7 @@ export const updateConfigSchema = z.object({
   kmRanges:  z.array(kmRangeBody).optional(),
   extraRain: z.number().min(0).optional(),
   isRaining: z.boolean().optional(),
+  freeDelivery: z.boolean().optional(),
 });
 
 export const toggleRainSchema = z.object({

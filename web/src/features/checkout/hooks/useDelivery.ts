@@ -8,11 +8,24 @@ export const useDelivery = () => {
   // [x] Estado: loading: boolean, error: string | null
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [freeWithoutCoordinates, setFreeWithoutCoordinates] = useState(false);
 
   // Traemos los datos que necesitamos observar del store
   const deliveryCoordinates = useCartStore((state) => state.deliveryCoordinates);
   const deliveryType = useCartStore((state) => state.deliveryType);
+  const deliveryAddress = useCartStore((state) => state.deliveryAddress);
   const setDeliveryCost = useCartStore((state) => state.setDeliveryCost);
+
+  useEffect(() => {
+    if (deliveryType !== 'delivery' || !deliveryAddress || deliveryCoordinates) {
+      setFreeWithoutCoordinates(false);
+      return;
+    }
+    let active = true;
+    setFreeWithoutCoordinates(false);
+    void deliveryService.getFreeDeliveryStatus().then(free => { if (active) setFreeWithoutCoordinates(free); });
+    return () => { active = false; };
+  }, [deliveryType, deliveryAddress, deliveryCoordinates]);
 
   useEffect(() => {
     // [x] No se dispara si deliveryType === 'pickup' o si no hay coordenadas
@@ -50,5 +63,5 @@ export const useDelivery = () => {
     return () => { active = false; };
   }, [deliveryCoordinates, deliveryType, setDeliveryCost]);
 
-  return { loading, error };
+  return { loading, error, freeWithoutCoordinates };
 };

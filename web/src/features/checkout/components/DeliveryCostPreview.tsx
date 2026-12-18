@@ -10,7 +10,7 @@ export const DeliveryCostPreview = () => {
   const { deliveryType, deliveryAddress, distanceKm, deliveryCost, deliveryCoordinates } = useCartStore();
 
   // 2. Nos conectamos al hook que orquesta todo por detrás
-  const { loading, error } = useDelivery();
+  const { loading, error, freeWithoutCoordinates } = useDelivery();
 
   // [x] Si es pickup: "Retiro en el local — sin costo de envío"
   if (deliveryType === 'pickup') {
@@ -33,6 +33,9 @@ export const DeliveryCostPreview = () => {
 
   // 📦 Dirección confirmada sin geolocalizar: Mapbox no la encontró, costo se coordina por WhatsApp
   if (deliveryAddress && !deliveryCoordinates && !loading) {
+    if (freeWithoutCoordinates) {
+      return <div className="flex items-center gap-3 p-4 bg-primary/10 border border-primary/20 rounded-xl text-primary mt-4"><Bike className="w-5 h-5 shrink-0" /><span className="text-sm font-medium">Envío gratis. Coordinaremos la ubicación por WhatsApp.</span></div>;
+    }
     return (
       <div className="flex items-start gap-3 p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-400 mt-4 animate-in fade-in slide-in-from-top-2 duration-300">
         <MessageCircle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -66,13 +69,13 @@ export const DeliveryCostPreview = () => {
       ) : (
         /* [x] Estado con resultado: Distancia y Costo */
         <>
-          <div className="flex items-center justify-between text-sm">
+          {distanceKm !== null && <div className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-2 text-white/70">
               <MapPin className="w-4 h-4" />
               <span>Distancia:</span>
             </div>
             <span className="font-bold text-white">{formatDistance(distanceKm)}</span>
-          </div>
+          </div>}
           
           <div className="flex items-center justify-between text-sm pt-3 border-t border-white/5">
             <div className="flex items-center gap-2 text-white/70">

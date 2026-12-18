@@ -24,12 +24,19 @@ export const getConfig = asyncHandler(async (req: Request, res: Response) => {
   return sendSucces(res, config);
 });
 
+export const getPricingStatus = asyncHandler(async (_req: Request, res: Response) => {
+  const config = await DeliveryConfigModel.getOrCreateConfig();
+  res.set('Cache-Control', 'no-store');
+  return sendSucces(res, { freeDelivery: config.freeDelivery === true });
+});
+
 export const updateConfig = asyncHandler(async (req: Request, res: Response) => {
-  const { kmRanges, extraRain, isRaining } = req.body;
+  const { kmRanges, extraRain, isRaining, freeDelivery } = req.body;
   const config = await DeliveryConfigModel.getOrCreateConfig();
   if (kmRanges  !== undefined)           config.kmRanges  = kmRanges;
   if (typeof extraRain === 'number')     config.extraRain = extraRain;
   if (typeof isRaining === 'boolean')    config.isRaining = isRaining;
+  if (typeof freeDelivery === 'boolean') config.freeDelivery = freeDelivery;
   const saved = await config.save();
   return sendSucces(res, { data: saved, message: 'Configuración actualizada' });
 });

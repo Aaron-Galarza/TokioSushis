@@ -5,10 +5,11 @@ export const calculateDelivery = async (lat: number | string, lng: number | stri
   const numLat = Number(lat);
   const numLng = Number(lng);
 
-  const [config, distanceKm] = await Promise.all([
-    DeliveryConfigModel.getOrCreateConfig(),
-    calculateDistanceKm(numLat, numLng),
-  ]);
+  const config = await DeliveryConfigModel.getOrCreateConfig();
+  if (config.freeDelivery) {
+    return { distanceKm: null, deliveryCost: 0, details: { baseCost: 0, rainSurcharge: 0, isRaining: config.isRaining, freeDelivery: true } };
+  }
+  const distanceKm = await calculateDistanceKm(numLat, numLng);
 
   let baseCost = 0;
 

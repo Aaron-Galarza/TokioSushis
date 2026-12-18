@@ -32,7 +32,7 @@ export const DeliveryAddressWarningModal = ({ isOpen, onConfirm, onCancel }: Pro
 
         <div className="p-5">
           <p className="text-sm text-white/70 leading-relaxed">
-            No encontramos tu dirección para estimar el envío, pero en breves te lo decimos por WhatsApp.
+            No pudimos ubicar tu dirección en el mapa. Te contactaremos por WhatsApp para confirmar la ubicación y los detalles del envío.
           </p>
         </div>
 

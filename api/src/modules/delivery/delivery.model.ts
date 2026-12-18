@@ -10,6 +10,7 @@ export interface IDeliveryConfig extends Document {
   kmRanges: Types.DocumentArray<IKmRange & Document>;
   extraRain: number;
   isRaining: boolean;
+  freeDelivery: boolean;
 }
 
 const kmRangeSchema = new Schema<IKmRange>({
@@ -21,6 +22,7 @@ const deliveryConfigSchema = new Schema<IDeliveryConfig>({
   kmRanges:  [kmRangeSchema],
   extraRain: { type: Number, default: 0, min: 0 },
   isRaining: { type: Boolean, default: false },
+  freeDelivery: { type: Boolean, default: false },
 }, { timestamps: true });
 
 deliveryConfigSchema.pre('save', function (this: IDeliveryConfig) {

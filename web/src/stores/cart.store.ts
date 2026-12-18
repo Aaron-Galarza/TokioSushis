@@ -43,7 +43,7 @@ interface CartState {
   deliveryAddress: string;
   deliveryProvider?: 'mapbox' | 'google';
   deliveryCoordinates: { lat: number; lng: number } | null;
-  distanceKm: number;
+  distanceKm: number | null;
   deliveryCost: number;
 
   addItem: (product: Product, quantity: number, addons: CartAddon[], ingredientes?: SelectedIngredient[]) => void;
@@ -58,7 +58,7 @@ interface CartState {
   setCoupon: (coupon: Coupon) => void;
   clearCoupon: () => void;
   setDeliveryAddress: (address: string, coords: { lat: number; lng: number } | null, provider?: 'mapbox' | 'google') => void;
-  setDeliveryCost: (cost: number, distanceKm: number) => void;
+  setDeliveryCost: (cost: number, distanceKm: number | null) => void;
   clearDelivery: () => void;
 
   // ⚡ Ahora getTotals expone explícitamente el recargo (surcharge)

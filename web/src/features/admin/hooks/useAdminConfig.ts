@@ -3,7 +3,7 @@ import { useState, useCallback } from 'react';
 import {
   fetchConfigStatus, fetchDeliveryConfig,
   toggleEmergency as apiToggleEmergency, saveSchedule as apiSaveSchedule,
-  saveBanner as apiSaveBanner, patchRain,
+  saveBanner as apiSaveBanner, patchRain, setFreeDelivery as apiSetFreeDelivery,
   addKmRange as apiAddKmRange, deleteKmRange as apiDeleteKmRange,
 } from '@/services/admin.service';
 
@@ -37,6 +37,9 @@ export function useAdminConfig() {
   const [extraRain, setExtraRain]     = useState(0);
   const [rainSaving, setRainSaving]   = useState(false);
   const [rainError, setRainError]     = useState('');
+  const [freeDelivery, setFreeDelivery] = useState<boolean | null>(null);
+  const [freeDeliverySaving, setFreeDeliverySaving] = useState(false);
+  const [freeDeliveryError, setFreeDeliveryError] = useState('');
   const [ranges, setRanges]           = useState<KmRange[]>([]);
   const [nRange, setNRange]           = useState({ maxKm: '', price: '' });
   const [rErr, setRErr]               = useState('');
@@ -54,6 +57,7 @@ export function useAdminConfig() {
         }));
       }
       setIsRaining(d.isRaining ?? false);
+      setFreeDelivery(d.freeDelivery === true);
       setExtraRain(d.extraRain ?? 0);
       setRanges(d.kmRanges ?? []);
     } catch (err) {
@@ -106,6 +110,20 @@ export function useAdminConfig() {
     }
   };
 
+  const toggleFreeDelivery = async () => {
+    if (freeDeliverySaving || freeDelivery === null) return;
+    setFreeDeliverySaving(true);
+    setFreeDeliveryError('');
+    try {
+      await apiSetFreeDelivery(!freeDelivery);
+      setFreeDelivery(!freeDelivery);
+    } catch {
+      setFreeDeliveryError('No se pudo actualizar. Intentá nuevamente.');
+    } finally {
+      setFreeDeliverySaving(false);
+    }
+  };
+
   const addRange = async () => {
     const maxKm = parseFloat(nRange.maxKm), price = parseFloat(nRange.price);
     if (!maxKm || maxKm <= 0 || isNaN(price) || price < 0) { setRErr('Ingresá km > 0 y precio >= 0'); return; }
@@ -120,6 +138,7 @@ export function useAdminConfig() {
     schedule, setSchedule, schedSaved, saveSchedule,
     banner, setBanner, bannerSaved, setBannerSaved, bannerSaving, bannerError, saveBanner,
     isRaining, extraRain, setExtraRain, toggleRain, rainSaving, rainError,
+    freeDelivery, freeDeliverySaving, freeDeliveryError, toggleFreeDelivery,
     ranges, nRange, setNRange, rErr, addRange, deleteRange,
     reload,
   };

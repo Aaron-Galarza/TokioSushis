@@ -5,6 +5,7 @@ import * as AdicionalService from '../adicionales/adicionales.service'
 import { updateAnalyticsOnDelivery, revertAnalyticsOnDelivery } from '../analytics/analytics.service'
 import { checkStoreStatus } from '../Schedules/Schedule.service'
 import { calculateDelivery } from '../delivery/delivery.service'
+import { DeliveryConfigModel } from '../delivery/delivery.model'
 import { AppError } from '../../utils/AppError'
 import { argToUTC } from '../../utils/Timezone'
 import { Range, getRangeStartDate } from '../../utils/dateRange'
@@ -215,7 +216,11 @@ async function buildOrder(orderData: OrderInput, previous?: iOrder) {
 
     delivery = { address, coordinates, ...(sameDestination ? { distanceKm: previous?.delivery?.distanceKm } : {}) }
     deliveryPending = true
-    if (orderData.deliveryCost !== undefined) {
+    const freeDelivery = !previous && (await DeliveryConfigModel.getOrCreateConfig()).freeDelivery === true
+    if (freeDelivery) {
+      deliveryCost = 0
+      deliveryPending = false
+    } else if (orderData.deliveryCost !== undefined) {
       deliveryCost = orderData.deliveryCost
       deliveryPending = false
     } else if (sameDestination) {
@@ -225,7 +230,7 @@ async function buildOrder(orderData: OrderInput, previous?: iOrder) {
       try {
         const calculation = await calculateDelivery(coordinates.lat, coordinates.lng)
         deliveryCost = calculation.deliveryCost
-        delivery.distanceKm = calculation.distanceKm
+        if (calculation.distanceKm !== null) delivery.distanceKm = calculation.distanceKm
         deliveryPending = false
       } catch (error) {
         console.error('[DELIVERY_CALC_ERROR]', error)

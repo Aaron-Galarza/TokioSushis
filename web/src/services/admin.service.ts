@@ -62,6 +62,7 @@ export const deleteGalleryImage = (id: string) => api.delete(`/gallery/${id}`);
 // ── Config ──────────────────────────────────────────────────────────────────
 export const fetchConfigStatus  = () => api.get('/config/admin-config').then(r => r.data.data);
 export const fetchDeliveryConfig = () => api.get('/delivery/config').then(r => r.data.data);
+export const setFreeDelivery = (freeDelivery: boolean) => api.put('/delivery/config', { freeDelivery });
 export const toggleEmergency    = (isEmergencyClosed: boolean) => api.put('/config/status', { isEmergencyClosed }).then(r => r.data.data.isEmergencyClosed as boolean);
 export const saveSchedule       = (payload: unknown[]) => api.put('/config/schedule', payload);
 export const saveBanner         = (banner: string) => api.put('/config/banner', { banner });

@@ -6,6 +6,10 @@ interface Range { _id: string; maxKm: number; price: number; }
 interface NRange { maxKm: string; price: string; }
 
 interface Props {
+  freeDelivery: boolean | null;
+  freeDeliverySaving: boolean;
+  freeDeliveryError: string;
+  toggleFreeDelivery: () => void;
   ranges: Range[];
   nRange: NRange;
   setNRange: (updater: (prev: NRange) => NRange) => void;
@@ -14,12 +18,24 @@ interface Props {
   deleteRange: (id: string) => void;
 }
 
-export function RangesSection({ ranges, nRange, setNRange, rErr, addRange, deleteRange }: Props) {
+export function RangesSection({ ranges, nRange, setNRange, rErr, addRange, deleteRange, freeDelivery, freeDeliverySaving, freeDeliveryError, toggleFreeDelivery }: Props) {
   return (
     <AdminCard>
       <div className="flex items-center gap-2 mb-4">
         <Route className="w-4 h-4 text-primary" />
         <h2 className="font-semibold text-white text-sm">Rangos por Kilómetro</h2>
+      </div>
+      <div className="mb-4 rounded-xl border border-white/10 bg-[#1A1A1A] p-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-white">Envío gratis</p>
+            <p className="mt-1 text-xs text-white/50">{freeDelivery === null ? 'Cargando configuración…' : freeDelivery ? 'Activado: los pedidos nuevos no cobran envío.' : 'Desactivado: se aplican los rangos y el recargo por lluvia.'}</p>
+          </div>
+          <button type="button" role="switch" aria-checked={freeDelivery === true} onClick={toggleFreeDelivery} disabled={freeDelivery === null || freeDeliverySaving} className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${freeDelivery ? 'border-primary/50 bg-primary/20 text-primary' : 'border-white/15 text-white/60'}`}>
+            {freeDelivery ? 'Activado' : 'Desactivado'}
+          </button>
+        </div>
+        {freeDeliveryError && <p className="mt-2 text-xs text-red-400" role="alert">{freeDeliveryError}</p>}
       </div>
       <div className="flex flex-col gap-2 mb-4 max-h-80 overflow-y-auto overscroll-contain scrollbar-none">
         {ranges.length === 0 && <p className="text-white/25 text-xs text-center py-3">Sin rangos configurados</p>}

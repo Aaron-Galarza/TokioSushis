@@ -1,7 +1,7 @@
 import { PUBLIC_API_URL } from '@/lib/public-api-url';
 
 interface DeliveryCostData {
-  distanceKm: number;
+  distanceKm: number | null;
   deliveryCost: number;
 }
 
@@ -55,6 +55,16 @@ const doCalculate = async (lat: number, lng: number): Promise<DeliveryServiceRes
 };
 
 export const deliveryService = {
+  getFreeDeliveryStatus: async (): Promise<boolean> => {
+    try {
+      const response = await fetch(`${PUBLIC_API_URL}/delivery/pricing-status`, { cache: 'no-store' });
+      if (!response.ok) return false;
+      const json = await response.json();
+      return json?.data?.freeDelivery === true;
+    } catch {
+      return false;
+    }
+  },
   calculateDeliveryCost: async (lat: number, lng: number): Promise<DeliveryServiceResponse> => {
     const k = `${lat},${lng}`;
     const existing = inFlight.get(k);
