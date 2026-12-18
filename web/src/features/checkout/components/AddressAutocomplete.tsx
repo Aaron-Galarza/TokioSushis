@@ -172,7 +172,7 @@ export const AddressAutocomplete = ({
         </div>
       </div>
 
-      {isSelected && selection && actions}
+      {isOpen && isSelected && selection && actions}
       {isOpen && inputValue.trim().length >= 4 && !isSelected && (
         <div className="absolute z-50 w-full mt-2 bg-zinc-900 border border-white/10 rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] max-h-[65dvh] overflow-y-auto">
           {loading ? (
