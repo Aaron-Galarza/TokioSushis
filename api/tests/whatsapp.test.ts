@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { toWhatsAppPhone } from '../../web/src/lib/whatsappPhone';
 import { formatWhatsAppLink, formatOrderReadyWhatsAppLink } from '../../web/src/features/admin/utils/whatsappMessage';
-import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, mapboxFallbackQuery, searchAddress, matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
+import { isMapboxPoint, localStreetQuery, sameBlock, matchAddress, mapboxAddressSuggestions, mapboxFallbackQuery, needsManualMapSelection, searchAddress, matchesRequestedHouseNumber, requestedHouseNumber } from '../../web/src/features/checkout/utils/addressMatch';
 import { OrderRow } from '../../web/src/features/admin/components/OrdersRows';
 
 const webRequire = createRequire(path.resolve(__dirname, '../../web/package.json'));
@@ -172,4 +172,12 @@ test('simplifica la búsqueda de Mapbox solo cuando puede evitar repetir la mism
   assert.equal(mapboxFallbackQuery('Liniers 176'), 'Liniers');
   assert.equal(mapboxFallbackQuery('Av Alvear'), 'Alvear');
   assert.equal(mapboxFallbackQuery('Liniers'), null);
+});
+
+test('selecciona Google directamente y mantiene la confirmación de Mapbox aproximado', () => {
+  assert.equal(needsManualMapSelection({ provider: 'google', approximate: true }, true), false);
+  assert.equal(needsManualMapSelection({ provider: 'google', approximate: false }, true), false);
+  assert.equal(needsManualMapSelection({ provider: 'mapbox', approximate: true }, true), true);
+  assert.equal(needsManualMapSelection({ provider: 'mapbox', approximate: false }, true), false);
+  assert.equal(needsManualMapSelection({ provider: 'mapbox', approximate: true }, false), false);
 });

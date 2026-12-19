@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { MapPin, Loader2, Search, X, Map } from 'lucide-react';
 import { recordAddressEvent, useAddressSearch, AddressResult } from '@/features/checkout/hooks/useAddressSearch';
-import { requestedHouseNumber } from '@/features/checkout/utils/addressMatch';
+import { needsManualMapSelection, requestedHouseNumber } from '@/features/checkout/utils/addressMatch';
 import { MapPicker } from './MapPicker';
 
 interface Props {
@@ -189,8 +189,8 @@ export const AddressAutocomplete = ({
                   <li key={`${result.lat}-${result.lng}-${index}`}>
                     <button
                       type="button"
-                      onClick={() => result.approximate && process.env.NEXT_PUBLIC_MAPBOX_TOKEN
-                        ? setMapPoint(result.provider === 'google' ? {} : result) : handleSelect(result)}
+                      onClick={() => needsManualMapSelection(result, !!process.env.NEXT_PUBLIC_MAPBOX_TOKEN)
+                        ? setMapPoint(result) : handleSelect(result)}
                       className="w-full text-left px-4 py-3 min-h-[48px] hover:bg-white/5 transition-colors flex items-center gap-3 border-b border-white/5 last:border-0 group"
                     >
                       <MapPin className="w-4 h-4 text-primary shrink-0 group-hover:scale-110 transition-transform" />
@@ -203,7 +203,7 @@ export const AddressAutocomplete = ({
                           <span className="text-xs text-primary">Altura estimada · Revisá el punto en el mapa</span>
                         )}
                         {result.approximate && (
-                          <span className="text-xs text-primary">Ubicación aproximada · Marcá el punto exacto</span>
+                          <span className="text-xs text-primary">{result.provider === 'google' ? 'Ubicación aproximada · Revisá la dirección' : 'Ubicación aproximada · Marcá el punto exacto'}</span>
                         )}
                         {secondaryText && (
                           <span className="text-xs text-white/50 truncate">{secondaryText}</span>

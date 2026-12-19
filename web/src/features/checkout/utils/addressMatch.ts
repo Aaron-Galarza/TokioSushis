@@ -18,6 +18,10 @@ const splitNumber = (query: string) =>
 export const requestedHouseNumber = (query: string) =>
   splitNumber(searchAddress(query))?.[2] ?? null
 
+/** Google results retain their own coordinates; Mapbox approximate results need a pin. */
+export const needsManualMapSelection = (result: { provider?: string; approximate?: boolean }, mapAvailable: boolean) =>
+  mapAvailable && result.provider !== 'google' && result.approximate === true
+
 // A second Mapbox query can find the street when the complete address has no match.
 export function mapboxFallbackQuery(query: string): string | null {
   const normalized = searchAddress(query)
