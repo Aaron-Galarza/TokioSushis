@@ -1,33 +1,14 @@
 'use client';
 
 import { ShoppingCart, Lock } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
-import { useCartStore } from '@/stores/cart.store';
+import { useRouter } from 'next/navigation';
 import styles from './Header.module.css';
 
-const emptySubscribe = () => () => {};
-
-export function Header() {
+export function Header({ isMenu, cartCount }: { isMenu: boolean; cartCount: number }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const isMenu = pathname === '/';
-  const headerRef = useRef<HTMLElement>(null);
-  const [headerHidden, setHeaderHidden] = useState(false);
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
-  const cartCount = useCartStore((state) => state.getTotals().itemCount);
-
-  useEffect(() => {
-    if (!isMenu || !headerRef.current) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setHeaderHidden(!entry.isIntersecting);
-    });
-    observer.observe(headerRef.current);
-    return () => observer.disconnect();
-  }, [isMenu]);
 
   return (
-    <header ref={headerRef} className={`${isMenu ? styles.menuHeader : 'sticky top-0 backdrop-blur-md'} z-40 w-full border-b border-white/10 bg-black/95`}>
+    <header className={`${isMenu ? styles.menuHeader : 'sticky top-0 backdrop-blur-md'} z-40 w-full border-b border-white/10 bg-black/95`}>
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-4">
 
         {/* Izquierda: Admin — oculto en mobile */}
@@ -58,16 +39,15 @@ export function Header() {
         </button>
 
         {/* Derecha: Carrito */}
-        <div className="h-11 w-11 shrink-0">
+        <div className="hidden h-11 w-11 shrink-0 md:block">
           <button
             type="button"
             onClick={() => router.push('/cart')}
-            data-floating={isMenu && headerHidden}
-            className={`${isMenu ? styles.menuCart : ''} relative flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-black/95 text-white hover:border-primary/50 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary`}
-            aria-label={mounted && cartCount > 0 ? `Abrir carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}` : 'Abrir carrito'}
+            className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-black/95 text-white hover:border-primary/50 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            aria-label={cartCount > 0 ? `Abrir carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}` : 'Abrir carrito'}
           >
             <ShoppingCart size={22} strokeWidth={2} />
-            {mounted && cartCount > 0 && (
+            {cartCount > 0 && (
               <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border border-black bg-primary px-1 text-[10px] font-black text-black">
                 {cartCount}
               </span>

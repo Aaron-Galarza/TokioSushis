@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Plus, PackageX } from 'lucide-react';
+import { Check, ChevronDown, Plus, PackageX } from 'lucide-react';
 import { useCartStore } from '@/stores/cart.store';
 import { formatPrice } from '@/lib/format';
 import { cloudinaryImage } from '@/lib/image';
-import type { Product } from '@/types';
+import type { Product, SelectedIngredient } from '@/types';
 import styles from './ProductCard.module.css';
 import { ProductConfigurator } from './ProductConfigurator';
 
@@ -19,6 +19,13 @@ export const ProductCard = ({ product, isStoreOpen }: ProductCardProps) => {
   const [imageError, setImageError] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [configuring, setConfiguring] = useState(false);
+
+  const [feedbackKey, setFeedbackKey] = useState(0);
+
+  const addToCart = (item: Product, ingredients?: SelectedIngredient[]) => {
+    addItem(item, 1, [], ingredients);
+    if (window.matchMedia('(width < 48rem)').matches) setFeedbackKey(key => key + 1);
+  };
 
   const isOutOfStock = product.controlStock === true && (product.stock ?? 0) <= 0;
   const isButtonDisabled = !isStoreOpen || !product.available || isOutOfStock;
@@ -64,7 +71,10 @@ export const ProductCard = ({ product, isStoreOpen }: ProductCardProps) => {
 
         <button
           type="button"
-          onClick={() => { if (!isButtonDisabled) { if (product.tipoProducto === 'configurable') setConfiguring(true); else addItem(product, 1, []); } }}
+          onClick={() => {
+            if (product.tipoProducto === 'configurable') setConfiguring(true);
+            else addToCart(product);
+          }}
           disabled={isButtonDisabled}
           className={`absolute -bottom-2 -right-2 z-20 flex h-9 w-9 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90 ${
             isButtonDisabled
@@ -74,9 +84,23 @@ export const ProductCard = ({ product, isStoreOpen }: ProductCardProps) => {
           aria-label={isOutOfStock ? 'Sin stock' : `Agregar ${product.title} al carrito`}
         >
           {isOutOfStock ? <PackageX className="h-3.5 w-3.5" /> : <Plus className="h-4 w-4" />}
+          {feedbackKey > 0 && !isButtonDisabled && (
+            <span key={feedbackKey} aria-hidden="true" className={styles.added} onAnimationEnd={() => setFeedbackKey(0)}>
+              <Check size={20} strokeWidth={3} />
+            </span>
+          )}
         </button>
       </div>
-      {configuring && !isButtonDisabled && <ProductConfigurator product={product} onClose={() => setConfiguring(false)} onConfirm={(ingredients, detail) => { addItem({ ...detail, addons: product.addons }, 1, [], ingredients); setConfiguring(false); }} />}
+      {configuring && !isButtonDisabled && (
+        <ProductConfigurator
+          product={product}
+          onClose={() => setConfiguring(false)}
+          onConfirm={(ingredients, detail) => {
+            addToCart({ ...detail, addons: product.addons }, ingredients);
+            setConfiguring(false);
+          }}
+        />
+      )}
     </article>
   );
 };

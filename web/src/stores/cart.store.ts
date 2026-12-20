@@ -35,6 +35,16 @@ const mergeSameItems = (items: CartItem[]) => {
   return merged;
 };
 
+export function summarizeCartItems(items: readonly CartItem[]) {
+  let itemCount = 0;
+  let subtotal = 0;
+  for (const item of items) {
+    itemCount += item.quantity;
+    subtotal += item.itemTotal;
+  }
+  return { itemCount, subtotal };
+}
+
 interface CartState {
   items: CartItem[];
   deliveryType: 'pickup' | 'delivery';
@@ -160,8 +170,7 @@ export const useCartStore = create<CartState>()(
       // 🧮 MOTOR DE CÁLCULO ACTUALIZADO
       getTotals: () => {
         const { items, coupon, deliveryType, deliveryCost, paymentMethod } = get();
-        const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
-        const subtotal = items.reduce((sum, i) => sum + i.itemTotal, 0);
+        const { itemCount, subtotal } = summarizeCartItems(items);
         const discount = coupon?.active && coupon.discountType === 'second-unit'
           ? items.reduce((sum, item) => {
               if (coupon.productId && item.product.id !== String(coupon.productId)) return sum;
