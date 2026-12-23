@@ -1,4 +1,5 @@
 import { iOrder, iCartItem, iCartAddon, OrderModel, OrderStatus } from './orders.model'
+import { couponAmount } from '../coupons/couponAmount'
 import * as CouponService from '../coupons/coupons.services'
 import * as ProductService from '../productos/products.service'
 import * as AdicionalService from '../adicionales/adicionales.service'
@@ -133,7 +134,16 @@ function unitAmount(item: iCartItem) {
     (item.addons ?? []).reduce((sum, addon) => sum + addon.price * addon.quantity, 0)
 }
 
-async function buildOrder(orderData: OrderInput, previous?: iOrder) {
+function savedDiscount(order: iOrder) {
+  return order.discountAmount ?? couponAmount(
+    order.items,
+    order.couponProductIds ?? (order.couponProductId ? [order.couponProductId] : []),
+    order.discountPercent ?? 0,
+    order.couponDiscountType === 'second-unit',
+  )
+}
+
+export async function buildOrder(orderData: OrderInput, previous?: iOrder) {
   const referenced = new Set<number>()
   const items = await Promise.all(orderData.items.map((item: ItemInput) => {
     const index = item.originalIndex
@@ -158,6 +168,7 @@ async function buildOrder(orderData: OrderInput, previous?: iOrder) {
   let discountAmount = 0
   let specialPriceAdjustmentAmount: number | undefined
   let specialPriceAdjustmentPercent: number | undefined
+  let couponProductIds: string[] | undefined
   let couponProductId: string | undefined
   let couponDiscountType: 'general' | 'second-unit' | undefined
   const couponCode = orderData.couponCode?.trim() || undefined
@@ -167,9 +178,10 @@ async function buildOrder(orderData: OrderInput, previous?: iOrder) {
   if (couponCode && previous && couponCode === previous.couponCode && sameBasket &&
       orderData.paymentMethod === previous.paymentMethod && orderData.deliveryType === previous.deliveryType) {
     discountPercent = previous.discountPercent ?? 0
+    couponProductIds = previous.couponProductIds
     couponProductId = previous.couponProductId
     couponDiscountType = previous.couponDiscountType
-    discountAmount = previous.discountAmount ?? subTotal * discountPercent / 100
+    discountAmount = savedDiscount(previous)
     total -= discountAmount
   } else if (couponCode) {
     const coupon = await CouponService.search(couponCode)
@@ -188,18 +200,11 @@ async function buildOrder(orderData: OrderInput, previous?: iOrder) {
     
     discountPercent = coupon.discountPercent
     couponDiscountType = coupon.discountType ?? 'general'
+    couponProductIds = CouponService.linkedIds(coupon)
     if (coupon.productId) {
       couponProductId = String(coupon.productId)
     }
-    discountAmount = CouponService.calculateCouponDiscount(
-      coupon,
-      items.map(item => ({
-        productId: item.productId,
-        quantity: item.quantity,
-        unitAmount: unitAmount(item),
-      })),
-      subTotal,
-    )
+    discountAmount = CouponService.calculateCouponDiscount(coupon, items)
     total = subTotal - discountAmount
   }
 
@@ -261,6 +266,7 @@ async function buildOrder(orderData: OrderInput, previous?: iOrder) {
     deliveryType:  orderData.deliveryType,
     paymentMethod: orderData.paymentMethod,
     couponCode,
+    couponProductIds,
     couponProductId,
     couponDiscountType,
     specialPrice: orderData.specialPrice,
@@ -380,7 +386,7 @@ export const update = async (
       updateData.deliveryPending = false
       updateData.deliveryCost = newDeliveryCost;
       const discount = oldOrder.specialPrice === undefined
-        ? oldOrder.discountAmount ?? (oldOrder.subtotal * oldOrder.discountPercent) / 100
+        ? savedDiscount(oldOrder)
         : 0;
       const baseTotal = oldOrder.subtotal - discount + newDeliveryCost;
       const recalculated = applyCreditSurcharge(baseTotal, oldOrder.paymentMethod);

@@ -4,6 +4,7 @@ export interface iCoupon extends Document {
   code: string;
   discountPercent: number;
   discountType?: 'general' | 'second-unit';
+  productIds?: mongoose.Types.ObjectId[];
   productId?: mongoose.Types.ObjectId | null;
   active: boolean;
   validDays: string[];
@@ -29,6 +30,7 @@ const CouponSchema = new Schema<iCoupon>({
     enum: ['general', 'second-unit'],
     default: 'general',
   },
+  productIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Producto' }], default: undefined },
   productId: {
     type: Schema.Types.ObjectId,
     ref: 'Producto',

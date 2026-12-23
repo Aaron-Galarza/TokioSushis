@@ -6,13 +6,18 @@ const couponBaseSchema = z.object({
   discountPercent: z.number().min(1).max(100).optional(),
   Percent: z.number().min(1).max(100).optional(),
   discountType: z.enum(['general', 'second-unit']).optional(),
+  productIds: z.array(z.string().regex(/^[a-f\d]{24}$/i, 'Producto inválido').toLowerCase()).max(1000).optional(),
   productId: z.string().regex(/^[a-f\d]{24}$/i, 'Producto inválido').nullable().optional(),
   active: z.boolean().optional(),
   validDays: z.array(z.string()).optional(),
   validPaymentMethods: z.array(z.enum(['cash', 'debito', 'credito', 'transferencia'])).optional(),
 });
 
-export const createCouponSchema = couponBaseSchema
+const scope = couponBaseSchema.refine(data => !(data.productId && data.productIds), {
+  message: 'Indicá una sola lista de productos',
+});
+
+export const createCouponSchema = scope
   .refine((data) => data.code || data.Code, {
     message: 'El codigo del cupon es obligatorio',
     path: ['code'],
@@ -22,4 +27,4 @@ export const createCouponSchema = couponBaseSchema
     path: ['discountPercent'],
   });
 
-export const updateCouponSchema = couponBaseSchema.partial();
+export const updateCouponSchema = scope;

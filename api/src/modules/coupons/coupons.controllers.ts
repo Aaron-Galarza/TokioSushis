@@ -4,9 +4,9 @@ import * as CouponsService from './coupons.services'
 import { asyncHandler } from '../../utils/asyncHandler'
 import { ProductModel } from '../productos/products.model'
 
-const validateLinkedProduct = async (productId: unknown): Promise<boolean> => {
-  if (productId === undefined || productId === null) return true;
-  return Boolean(await ProductModel.exists({ _id: productId }));
+const validateLinkedProducts = async (body: Parameters<typeof CouponsService.linkedIds>[0]) => {
+  const ids = CouponsService.linkedIds(body);
+  return !ids.length || await ProductModel.countDocuments({ _id: { $in: ids } }) === ids.length;
 }
 
 export const getAllCoupons = asyncHandler(async (_req: Request, res: Response) => {
@@ -15,8 +15,8 @@ export const getAllCoupons = asyncHandler(async (_req: Request, res: Response) =
 })
 
 export const createNewCoupon = asyncHandler(async (req: Request, res: Response) => {
-  if (!await validateLinkedProduct(req.body.productId)) {
-    return sendError(res, 'El producto asociado no existe', 400)
+  if (!await validateLinkedProducts(req.body)) {
+    return sendError(res, 'Uno de los productos seleccionados no existe', 400)
   }
   const newCoupon = await CouponsService.create(req.body)
   return sendSucces(res, newCoupon, 201)
@@ -42,22 +42,18 @@ export const validateCoupon = asyncHandler(async (req: Request, res: Response) =
   const couponError = CouponsService.validateCoupon(result, paymentMethod ?? '', '', productIds, cartItems)
   if (couponError) return sendError(res, couponError, 400)
 
-  let productTitle: string | null = null
-  if (result.productId) {
-    const product = await ProductModel.findById(result.productId).select('title active').lean()
-    if (!product || !product.active) {
-      return sendError(res, 'El producto de este cupón ya no está disponible', 400)
-    }
-    productTitle = product.title
+  const linked = CouponsService.linkedIds(result)
+  const products = linked.length ? await ProductModel.find({ _id: { $in: linked }, active: true }).select('title').lean() : []
+  if (linked.length && !products.some(p => productIds.includes(String(p._id)))) {
+    return sendError(res, 'No hay productos participantes disponibles en el carrito', 400)
   }
-
-  return sendSucces(res, { ...result.toObject(), productTitle })
+  return sendSucces(res, { ...result.toObject(), productIds: linked, productTitle: products.map(p => p.title).join(', ') || null })
 })
 
 export const updateCoupon = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params
-  if (!await validateLinkedProduct(req.body.productId)) {
-    return sendError(res, 'El producto asociado no existe', 400)
+  if (!await validateLinkedProducts(req.body)) {
+    return sendError(res, 'Uno de los productos seleccionados no existe', 400)
   }
   const result = await CouponsService.modify(id as string, req.body)
   if (!result) return sendError(res, 'Cupon no encontrado', 404)
