@@ -42,12 +42,28 @@ export function MenuTab() {
       {/* ── Categorías ── */}
       <AdminCard>
         <h2 className="font-semibold text-white text-sm mb-4">Categorías del Menú</h2>
-        <div className="flex gap-2 mb-4">
+        <p className="-mt-2 mb-3 text-[11px] text-white/40">La prioridad más baja aparece primero; 0 es la primera categoría.</p>
+        <div className="grid grid-cols-[minmax(0,1fr)_5rem_2.5rem_auto] items-end gap-2 mb-4">
           <AdminInput
             placeholder="Nombre de categoría"
             value={cForm.name}
             onChange={e => setCForm(p => ({ ...p, name: e.target.value }))}
           />
+
+          <label className="min-w-0 text-[10px] text-white/50">
+            Prioridad
+            <AdminInput
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+              aria-label="Prioridad de categoría (0 aparece primero)"
+              title="0 aparece primero"
+              value={cForm.order}
+              onChange={e => setCForm(p => ({ ...p, order: e.target.value }))}
+              className="mt-0.5 px-2"
+            />
+          </label>
 
           <button
             type="button"
@@ -62,15 +78,19 @@ export function MenuTab() {
             {cForm.icon ? <CategoryIcon categoryName="" iconKey={cForm.icon} className="w-4 h-4" /> : <span className="text-xs">🖼</span>}
           </button>
           
-          <button
-            onClick={saveCat}
-            className="bg-primary text-black font-bold px-4 py-2 rounded-lg text-sm hover:bg-primary/90 active:scale-95 transition-all whitespace-nowrap"
-          >
-            {cEditId ? 'Guardar' : 'Crear'}
-          </button>
-          {cEditId && (
-            <button onClick={cancelCat} className="bg-white/5 text-white/50 px-3 py-2 rounded-lg text-sm">✕</button>
-          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={saveCat}
+              disabled={!cForm.order || !Number.isInteger(Number(cForm.order)) || Number(cForm.order) < 0}
+              className="bg-primary text-black font-bold px-4 py-2 rounded-lg text-sm hover:bg-primary/90 active:scale-95 transition-all whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {cEditId ? 'Guardar' : 'Crear'}
+            </button>
+            {cEditId && (
+              <button type="button" onClick={cancelCat} className="bg-white/5 text-white/50 px-3 py-2 rounded-lg text-sm">✕</button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col gap-2 max-h-60 overflow-y-auto overscroll-contain scrollbar-none">
@@ -81,6 +101,7 @@ export function MenuTab() {
                   <CategoryIcon categoryName={c.name} iconKey={c.icon} className="w-4 h-4 text-primary shrink-0" />
                   <div>
                     <p className={`font-semibold text-sm ${c.active ? 'text-white' : 'text-white/40 line-through'}`}>{c.name}</p>
+                    <p className="text-[10px] text-white/40">Prioridad: {c.order ?? 0}</p>
                   </div>
                 </div>
                 <AdminActionButtons 
