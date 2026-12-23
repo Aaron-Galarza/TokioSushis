@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
-import { fetchAdminCoupons, fetchAdminProducts, createCoupon, updateCoupon, deleteCoupon } from '@/services/admin.service';
+import { fetchAdminCoupons, createCoupon, updateCoupon, deleteCoupon } from '@/services/admin.service';
 import { PAYS, CDAYS } from '@/constants/admin';
 import { useAdminCrud } from './useAdminCrud';
-import type { AdminCouponProduct, CouponFormValues } from '@/types';
+import { couponProducts } from '@/lib/couponProducts';
+import type { CouponFormValues } from '@/types';
 
-const BLANK: CouponFormValues = { code: '', discountPercent: '', discountType: 'general', active: true, validDays: [], validPaymentMethods: [], productId: '' };
+const BLANK: CouponFormValues = { code: '', discountPercent: '', discountType: 'general', active: true, validDays: [], validPaymentMethods: [], productIds: [] };
 
 interface AdminCoupon {
   _id: string;
@@ -16,17 +17,15 @@ interface AdminCoupon {
   active: boolean;
   validDays?: string[];
   validPaymentMethods?: string[];
+  productIds?: string[];
   productId?: string | null;
 }
 
 export function useAdminCoupons() {
   const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
-  const [products, setProducts] = useState<AdminCouponProduct[]>([]);
-
   const reload = useCallback(async () => {
-    const [couponResult, productResult] = await Promise.allSettled([fetchAdminCoupons(), fetchAdminProducts()]);
-    if (couponResult.status === 'fulfilled') setCoupons(couponResult.value);
-    if (productResult.status === 'fulfilled') setProducts(productResult.value);
+    const [result] = await Promise.allSettled([fetchAdminCoupons()]);
+    if (result.status === 'fulfilled') setCoupons(result.value);
   }, []);
 
   // 🚀 LA PIEZA FALTANTE: Ejecuta la carga inicial de los cupones al montar la pantalla
@@ -40,7 +39,7 @@ export function useAdminCoupons() {
     update: updateCoupon,
     remove: deleteCoupon,
     reload,
-    toPayload: (form) => ({ ...form, productId: form.productId || null, discountPercent: Number(form.discountPercent) }),
+    toPayload: (form) => ({ ...form, discountPercent: Number(form.discountPercent) }),
     fromItem: (c: AdminCoupon) => ({
       code: c.code,
       discountPercent: String(c.discountPercent),
@@ -48,7 +47,7 @@ export function useAdminCoupons() {
       active: c.active,
       validDays: c.validDays ?? [],
       validPaymentMethods: c.validPaymentMethods ?? [],
-      productId: c.productId ? String(c.productId) : '',
+      productIds: couponProducts(c),
     }),
   });
 
@@ -57,7 +56,6 @@ export function useAdminCoupons() {
 
   return {
     coupons,
-    products,
     cpForm: crud.form, setCpForm: crud.setForm, cpEditId: crud.editId, cpErr: crud.err,
     save: crud.save, edit: crud.edit, remove: crud.remove, cancel: crud.cancel,
     toggleArr, reload, PAYS, CDAYS,

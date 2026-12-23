@@ -1,3 +1,5 @@
+import { couponProducts } from '@/lib/couponProducts';
+import type { useAdminMenu } from '../hooks/useAdminMenu';
 import { AdminCard } from './ui/AdminCard';
 import { CouponForm } from './CouponForm';
 import type { useAdminCoupons } from '../hooks/useAdminCoupons';
@@ -6,14 +8,16 @@ const DS: Record<string, string> = { monday: 'Lun', tuesday: 'Mar', wednesday: '
 
 type CouponsHook = ReturnType<typeof useAdminCoupons>;
 
-export function CouponsTab({ hook }: { hook: CouponsHook }) {
-  const { coupons = [], products = [], cpForm, setCpForm, cpEditId, cpErr, save, edit, remove, cancel, toggleArr } = hook;
+export function CouponsTab({ hook, menu }: { hook: CouponsHook; menu: ReturnType<typeof useAdminMenu> }) {
+  const { products, cats } = menu;
+  const titles = new Map(products.map(p => [p._id, p.title]));
+  const { coupons = [], cpForm, setCpForm, cpEditId, cpErr, save, edit, remove, cancel, toggleArr } = hook;
 
   return (
     <div className="grid md:grid-cols-2 gap-5">
       <AdminCard>
         <h2 className="font-semibold text-white text-sm mb-4">{cpEditId ? 'Editar Cupón' : 'Nuevo Cupón'}</h2>
-        <CouponForm cpForm={cpForm} setCpForm={setCpForm} products={products} cpEditId={cpEditId} cpErr={cpErr} save={save} cancel={cancel} toggleArr={toggleArr} />
+        <CouponForm cpForm={cpForm} setCpForm={setCpForm} products={products} categories={cats} cpEditId={cpEditId} cpErr={cpErr} save={save} cancel={cancel} toggleArr={toggleArr} />
       </AdminCard>
 
       <AdminCard>
@@ -30,7 +34,7 @@ export function CouponsTab({ hook }: { hook: CouponsHook }) {
                   {c.validDays?.length ? `Días: ${c.validDays.map((d: string) => DS[d] || d).join(', ')}` : 'Todos los días'} · {c.validPaymentMethods?.length ? c.validPaymentMethods.join(', ') : 'Todos los métodos'}
                 </p>
                 <p className="mt-1 text-white/30 text-xs">
-                  {c.productId ? `Solo para: ${products.find(product => product._id === String(c.productId))?.title ?? 'producto no disponible'}` : 'Aplicable al subtotal completo'}
+                  {couponProducts(c).map(id => titles.get(id) ?? 'Producto no disponible').join(' · ') || 'Todos los productos'}
                 </p>
               </div>
               <div className="flex gap-2">

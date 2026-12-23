@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { couponAmount } from '@/lib/couponProducts';
 import { deliveryService } from '@/services/delivery.service';
 import { createAdminOrder, editAdminOrder } from '@/services/admin.service';
 import type { PaymentKey } from '@/constants/admin';
@@ -28,6 +29,9 @@ export interface EditableOrder {
   deliveryPending?: boolean;
   paymentMethod: PaymentKey;
   couponCode?: string;
+  couponProductId?: string;
+  couponProductIds?: string[];
+  couponDiscountType?: 'general' | 'second-unit';
   discountAmount?: number;
   discountPercent?: number;
   subtotal: number;
@@ -155,7 +159,12 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
         JSON.stringify(item.ingredientes) === JSON.stringify(previous.ingredientes ?? []) &&
         JSON.stringify(item.addons.map(a => [a.addonId, a.quantity])) === JSON.stringify((previous.addons ?? []).map(a => [a.addonId, a.quantity]));
     });
-  const couponDiscount = couponMatches ? original.discountAmount ?? subtotal * (original.discountPercent ?? 0) / 100 : 0;
+  const couponDiscount = couponMatches ? original.discountAmount ?? couponAmount(
+    original.items,
+    original.couponProductIds ?? (original.couponProductId ? [original.couponProductId] : []),
+    original.discountPercent ?? 0,
+    original.couponDiscountType === 'second-unit',
+  ) : 0;
   const baseTotal = subtotal - couponDiscount + deliveryCost;
   const regularTotal = baseTotal + (paymentMethod === 'credito' ? Math.round(baseTotal * 0.15) : 0);
   const specialPriceTooLow = enteredSpecialPrice !== undefined && enteredSpecialPrice < deliveryCost;

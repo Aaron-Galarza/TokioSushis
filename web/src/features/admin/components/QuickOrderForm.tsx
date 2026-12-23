@@ -1,5 +1,6 @@
 'use client';
 
+import { ProductPicker, type PickerCategory } from './ui/ProductPicker';
 import { useState } from 'react';
 import { ProductConfigurator } from '@/features/menu/components/ProductConfigurator';
 import type { Product } from '@/types';
@@ -12,13 +13,14 @@ import { PAYMENT_LABELS, TRANSFER_INFO } from '@/constants/admin';
 
 interface Props {
   products: any[];
+  categories: PickerCategory[];
   addons: any[];
   onSuccess: () => void;
   original?: EditableOrder;
   onClose?: () => void;
 }
 
-export function QuickOrderForm({ products, addons, onSuccess, original, onClose }: Props) {
+export function QuickOrderForm({ products, categories, addons, onSuccess, original, onClose }: Props) {
   const [configuring, setConfiguring] = useState<{ product: Product; lineId?: string } | null>(null);
   const {
     open,
@@ -175,28 +177,12 @@ export function QuickOrderForm({ products, addons, onSuccess, original, onClose 
           {/* Selector de productos */}
           <div>
             <p className="text-[10px] text-white/30 uppercase tracking-wider mb-2">Productos</p>
-            <select
-              onChange={(e) => {
-                if (e.target.value) {
-                  const selected = products.find(p => p._id === e.target.value);
-                  if (selected?.tipoProducto === 'configurable') {
-                    setConfiguring({ product: { ...selected, id: selected._id, category: typeof selected.category === 'object' ? selected.category?._id : selected.category } });
-                  } else addProduct(e.target.value);
-                  e.target.value = '';
-                }
-              }}
-              className="w-full bg-[#111] border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary/50"
-              defaultValue=""
-            >
-              <option value="" disabled>+ Agregar producto</option>
-              {products
-                .filter((p: any) => p.active)
-                .map((p: any) => (
-                  <option key={p._id} value={p._id}>
-                    {p.title} — ${p.price?.toLocaleString('es-AR')}
-                  </option>
-                ))}
-            </select>
+            <ProductPicker products={products} categories={categories} onChange={id => {
+              const selected = products.find(p => p._id === id);
+              if (selected?.tipoProducto === 'configurable') {
+                setConfiguring({ product: { ...selected, id, category: selected.category?._id ?? selected.category } });
+              } else addProduct(id);
+            }} />
           </div>
 
           {/* Lista de items del carrito manual */}

@@ -29,11 +29,12 @@ export function CouponSection({ couponCode, couponLoading, couponError, appliedC
         <>
           <div className={`flex items-center gap-2 text-xs ${couponProductAvailable ? 'text-green-400' : 'text-amber-400'}`}>
             <CheckCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>Cupón: <span className="font-bold">{appliedCoupon.discountPercent}%{appliedCoupon.discountType === 'second-unit' ? ' en la 2.ª unidad' : ' de descuento'}{appliedCoupon.productId ? ` · ${appliedCoupon.productTitle || 'producto asociado'}` : ''}</span></span>
+            <span>Cupón: <span className="font-bold">{appliedCoupon.discountPercent}%{appliedCoupon.discountType === 'second-unit' ? ' en la 2.ª unidad' : ' de descuento'}{appliedCoupon.productTitle ? ` · ${appliedCoupon.productTitle}` : ''}</span></span>
             <button type="button" onClick={onRemove} className="ml-auto underline underline-offset-2">Quitar</button>
           </div>
-          {!couponProductAvailable && <p role="alert" className="text-amber-400 text-xs">Agregá {appliedCoupon.productTitle || 'el producto asociado'} al carrito o quitá el cupón para continuar.</p>}
-          {couponProductAvailable && !couponPromotionAvailable && <p role="alert" className="text-amber-400 text-xs">Agregá al menos 2 unidades del mismo producto o quitá el cupón para continuar.</p>}
+          <p className="text-xs text-white/60">El descuento se aplica al precio base, sin adicionales ni ingredientes extra.</p>
+          {!couponProductAvailable && <p role="alert" className="text-amber-400 text-xs">Agregá un producto participante al carrito o quitá el cupón para continuar.</p>}
+          {couponProductAvailable && !couponPromotionAvailable && <p role="alert" className="text-amber-400 text-xs">Agregá al menos 2 unidades del mismo producto participante o quitá el cupón para continuar.</p>}
         </>
       )}
     </div>

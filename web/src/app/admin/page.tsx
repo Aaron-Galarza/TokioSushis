@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { BarChart3, ShoppingBag, Utensils, Tag, Settings, ImageIcon } from 'lucide-react';
 import { useAdminOrders } from '@/features/admin/hooks/useAdminOrders';
 import { useAdminCoupons } from '@/features/admin/hooks/useAdminCoupons';
@@ -28,15 +28,10 @@ export default function AdminPage() {
   const couponsHook = useAdminCoupons();
   const menuHook    = useAdminMenu();
 
-  // Cargamos el menú una sola vez cuando se entra a "orders" por primera vez.
-  // El ref evita recargas y mantiene el array de dependencias en tamaño constante.
-  const ordersMenuLoaded = useRef(false);
+  const reloadMenu = menuHook.reload;
   useEffect(() => {
-    if (tab === 'orders' && !ordersMenuLoaded.current) {
-      ordersMenuLoaded.current = true;
-      menuHook.reload();
-    }
-  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (tab === 'orders' || tab === 'coupons') void reloadMenu();
+  }, [tab, reloadMenu]);
 
   const pendingCount = ordersHook?.oCounts?.pending ?? 0;
 
@@ -66,7 +61,7 @@ export default function AdminPage() {
           {tab === 'overview' && <OverviewTab />}
           {tab === 'orders'   && <OrdersTab hook={ordersHook} menu={menuHook} />}
           {tab === 'menu'     && <MenuTab />}
-          {tab === 'coupons'  && <CouponsTab hook={couponsHook} />}
+          {tab === 'coupons'  && <CouponsTab hook={couponsHook} menu={menuHook} />}
           {tab === 'gallery'  && <GalleryTab />}
           {tab === 'config'   && <ConfigTab />}
         </div>

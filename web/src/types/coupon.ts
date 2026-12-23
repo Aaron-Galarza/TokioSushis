@@ -4,6 +4,7 @@ export interface Coupon {
   discountPercent: number;
   discountType?: 'general' | 'second-unit';
   active: boolean;
+  productIds?: string[];
   productId?: string | null;
   productTitle?: string | null;
   validDays?: string[];
@@ -12,6 +13,8 @@ export interface Coupon {
 
 export interface AdminCouponProduct {
   _id: string;
+  category?: string | { _id: string; name?: string } | null;
+  price?: number;
   title: string;
   active: boolean;
 }
@@ -23,5 +26,5 @@ export interface CouponFormValues {
   active: boolean;
   validDays: string[];
   validPaymentMethods: string[];
-  productId: string;
+  productIds: string[];
 }

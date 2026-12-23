@@ -101,11 +101,11 @@ export function OrdersTab({ hook, menu }: { hook: OrdersHook; menu: MenuHook }) 
 
       <div ref={editor} className="scroll-mt-24">
         <div hidden={!!editTarget}>
-          <QuickOrderForm products={menu.products} addons={menu.addons} onSuccess={hook.reload} />
+          <QuickOrderForm products={menu.products} categories={menu.cats} addons={menu.addons} onSuccess={hook.reload} />
         </div>
         {editTarget && (
           <QuickOrderForm key={editSession} original={editTarget}
-            products={menu.products} addons={menu.addons}
+            products={menu.products} categories={menu.cats} addons={menu.addons}
             onClose={() => { setEditTarget(null); void hook.reload(); }}
             onSuccess={() => { setEditTarget(null); void hook.reload(); }}
           />

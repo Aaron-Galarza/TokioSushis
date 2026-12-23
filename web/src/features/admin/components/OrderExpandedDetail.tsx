@@ -3,6 +3,7 @@
 import { MapPin, Bike, Check, XCircle, ArrowRight, ArrowLeft, Pencil } from 'lucide-react';
 import { OrderItemList } from './ui/OrderItemList';
 import { formatOrderReadyWhatsAppLink } from '../utils/whatsappMessage';
+import { pairedProductIds } from '@/lib/couponProducts';
 import { STATUS_PREVIOUS } from '@/constants/orderStatus';
 
 interface OrderExpandedDetailProps {
@@ -15,9 +16,11 @@ interface OrderExpandedDetailProps {
 
 export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, onEdit }: OrderExpandedDetailProps) {
   const previousTransition = STATUS_PREVIOUS[order.status as keyof typeof STATUS_PREVIOUS];
-  const couponProduct = order.couponProductId
-    ? order.items?.find((item: { productId?: string }) => String(item.productId) === String(order.couponProductId))
-    : null;
+  const linked: string[] = order.couponProductIds ?? (order.couponProductId ? [order.couponProductId] : []);
+  const pairs = order.couponDiscountType === 'second-unit' ? pairedProductIds(order.items ?? []) : null;
+  const couponProduct = [...new Set(order.items?.filter((item: { productId: string }) =>
+    linked.includes(String(item.productId)) && (!pairs || pairs.has(item.productId))
+  ).map((item: { title: string }) => item.title))].join(', ');
 
   const handleTransitionClick = () => {
     // 1. Primero, ejecutamos el cambio de estado normal en la DB
@@ -72,7 +75,7 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
         </div>
       )}
 
-      {order.couponCode && <p className="text-green-400 text-xs font-medium">Cupón: {order.couponCode} (−{order.discountPercent}%{order.couponDiscountType === 'second-unit' ? ' en 2da unidad' : ''}{couponProduct ? ` sobre ${couponProduct.title}` : ''})</p>}
+      {order.couponCode && <p className="text-green-400 text-xs font-medium">Cupón: {order.couponCode} (−{order.discountPercent}%{order.couponDiscountType === 'second-unit' ? ' en 2da unidad' : ''}{couponProduct ? ` sobre ${couponProduct}` : ''})</p>}
       {!order.couponCode && order.discountAmount > 0 && <p className="text-green-400 text-xs font-medium">Precio especial: −${Number(order.discountAmount).toLocaleString('es-AR')} ({Number(order.discountPercent).toFixed(2)}%)</p>}
       {order.specialPriceAdjustmentAmount > 0 && <p className="text-amber-400 text-xs font-medium">Ajuste de precio especial: +${Number(order.specialPriceAdjustmentAmount).toLocaleString('es-AR')}{order.specialPriceAdjustmentPercent > 0 ? ` (+${Number(order.specialPriceAdjustmentPercent).toFixed(2)}%)` : ''}</p>}
 

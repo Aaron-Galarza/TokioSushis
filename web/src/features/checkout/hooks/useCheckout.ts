@@ -2,6 +2,7 @@
 
 import { useStoreStatus } from '@/features/menu/hooks/useStoreStatus';
 import { useRef, useState } from 'react';
+import { couponProducts, pairedProductIds } from '@/lib/couponProducts';
 import { useRouter } from 'next/navigation';
 import { useCartStore } from '@/stores/cart.store';
 import { useDelivery } from './useDelivery';
@@ -42,10 +43,11 @@ export function useCheckout() {
     useShallow((state) => state.getTotals())
   );
   const { loading: isDeliveryLoading } = useDelivery();
-  const couponProductAvailable = !coupon?.productId || items.some(item => item.product.id === String(coupon.productId));
-  const couponPromotionAvailable = couponProductAvailable && (!coupon || coupon.discountType !== 'second-unit' || items.some(item =>
-    (!coupon.productId || item.product.id === String(coupon.productId)) && item.quantity >= 2
-  ));
+  const linked = couponProducts(coupon);
+  const couponProductAvailable = !linked.length || items.some(item => linked.includes(item.product.id));
+  const couponPromotionAvailable = couponProductAvailable && (coupon?.discountType !== 'second-unit' ||
+    Array.from(pairedProductIds(items.map(item => ({ productId: item.product.id, quantity: item.quantity }))))
+      .some(id => !linked.length || linked.includes(id)));
 
   const [name, setName]                     = useState('');
   const [phone, setPhone]                   = useState('');
@@ -107,6 +109,7 @@ export function useCheckout() {
         discountType: d.discountType ?? 'general',
         active: true,
         productId: d.productId ? String(d.productId) : null,
+        productIds: couponProducts(d),
         productTitle: d.productTitle ?? null,
       });
     } catch (err: any) {
