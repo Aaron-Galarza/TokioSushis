@@ -255,7 +255,7 @@ export default function OrderConfirmationPage() {
                   </p>
                   {item.addons.length > 0 && (
                     <p className="text-[11px] text-white/35 mt-0.5 pl-4">
-                      + {item.addons.map(a => `${a.quantity}x ${a.name}`).join(', ')}
+                      + {item.addons.map(a => `${a.quantity * item.quantity}x ${a.name}`).join(', ')}
                     </p>
                   )}
                   {!!item.ingredientes?.length && <p className="mt-0.5 pl-4 text-[11px] text-white/45">{item.ingredientes.map(entry => `${entry.cantidad}× ${entry.nombre}`).join(' · ')}</p>}

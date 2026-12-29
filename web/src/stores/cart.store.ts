@@ -1,5 +1,6 @@
 'use client';
 
+import { changeOne, individualizeExtras, mergeLines } from '@/lib/orderLines';
 import { couponProducts, couponAmount } from '@/lib/couponProducts';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -11,30 +12,17 @@ const calcItemTotal = (prod: Product, qty: number, addons: CartAddon[], ingredie
   qty * (prod.price + addons.reduce((sum, a) => sum + a.addon.price * a.quantity, 0)
     + ingredientes.reduce((sum, item) => sum + (item.precio ?? 0) * item.cantidad, 0));
 
-const ingredientKey = (items: SelectedIngredient[] = []) => items.map(item => `${item.grupoId}:${item.ingredienteId}:${item.cantidad}`).sort().join('|');
+const ingredientKey = (items: SelectedIngredient[] = []) => items.map(item => `${item.grupoId}:${item.ingredienteId}:${item.cantidad}:${item.precio ?? 0}`).sort().join('|');
 
-const areSameAddons = (a: CartAddon[], b: CartAddon[]) => {
-  if (a.length !== b.length) return false;
-  const sort = (x: CartAddon, y: CartAddon) => x.addon.id.localeCompare(y.addon.id);
-  const sortA = [...a].sort(sort), sortB = [...b].sort(sort);
-  return sortA.every((x, i) => x.addon.id === sortB[i].addon.id && x.quantity === sortB[i].quantity);
-};
+const cartUnits = (line: CartItem) => individualizeExtras(line, unit => ({
+  ...unit, itemTotal: calcItemTotal(unit.product, 1, unit.addons, unit.ingredientes),
+}));
 
-const mergeSameItems = (items: CartItem[]) => {
-  const merged: CartItem[] = [];
-  for (const item of items) {
-    const previous = merged.find(candidate => candidate.product.id === item.product.id &&
-      areSameAddons(candidate.addons, item.addons) && ingredientKey(candidate.ingredientes) === ingredientKey(item.ingredientes));
-    if (previous) {
-      previous.quantity += item.quantity;
-      previous.product = item.product;
-      previous.addons = item.addons;
-      previous.ingredientes = item.ingredientes;
-      previous.itemTotal = calcItemTotal(previous.product, previous.quantity, previous.addons, previous.ingredientes);
-    } else merged.push({ ...item });
-  }
-  return merged;
-};
+const mergeSameItems = (items: CartItem[]) => mergeLines(items,
+  (a, b) => !a.addons.length && !b.addons.length && a.product.id === b.product.id && a.product.price === b.product.price &&
+    ingredientKey(a.ingredientes) === ingredientKey(b.ingredientes),
+  (_, quantity, item) => ({ ...item, quantity, itemTotal: calcItemTotal(item.product, quantity, item.addons, item.ingredientes) }),
+);
 
 export function summarizeCartItems(items: readonly CartItem[]) {
   let itemCount = 0;
@@ -89,15 +77,8 @@ export const useCartStore = create<CartState>()(
       deliveryCost: 0,
 
       addItem: (product, quantity, addons, ingredientes = []) => set((state) => {
-        const idx = state.items.findIndex(i => i.product.id === product.id && areSameAddons(i.addons, addons) && ingredientKey(i.ingredientes) === ingredientKey(ingredientes));
-        if (idx >= 0) {
-          const newItems = [...state.items];
-          const mergedQuantity = newItems[idx].quantity + quantity;
-          newItems[idx] = { ...newItems[idx], product, quantity: mergedQuantity, addons, ingredientes,
-            itemTotal: calcItemTotal(product, mergedQuantity, addons, ingredientes) };
-          return { items: newItems };
-        }
-        return { items: [...state.items, { product, quantity, addons, ingredientes, itemTotal: calcItemTotal(product, quantity, addons, ingredientes) }] };
+        const line = { product, quantity, addons, ingredientes, itemTotal: calcItemTotal(product, quantity, addons, ingredientes) };
+        return { items: mergeSameItems([...state.items, ...cartUnits(line)]) };
       }),
 
       updateItemIngredients: (index, ingredientes, product) => set(state => {
@@ -123,6 +104,7 @@ export const useCartStore = create<CartState>()(
         if (!original) return state;
         newItems[index] = { ...original, quantity: qty,
           itemTotal: calcItemTotal(original.product, qty, original.addons, original.ingredientes) };
+        newItems.splice(index, 1, ...cartUnits(newItems[index]));
         return { items: newItems };
       }),
 
@@ -130,32 +112,16 @@ export const useCartStore = create<CartState>()(
         const item = state.items[index];
         if (!item) return state;
 
-        const newItems = [...state.items];
-        
-        if (item.quantity > 1) {
-          const leftovers = JSON.parse(JSON.stringify(item));
-          leftovers.quantity = item.quantity - 1;
-          leftovers.itemTotal = calcItemTotal(leftovers.product, leftovers.quantity, leftovers.addons, leftovers.ingredientes);
-          
-          newItems.splice(index + 1, 0, leftovers);
-          
-          newItems[index] = JSON.parse(JSON.stringify(item));
-          newItems[index].quantity = 1;
-        } else {
-          newItems[index] = JSON.parse(JSON.stringify(item));
-        }
-
-        const target = newItems[index];
-
-        const existIdx = target.addons.findIndex((a: CartAddon) => a.addon.id === addon.id);
-        if (existIdx >= 0) {
-          target.addons[existIdx].quantity += delta;
-          if (target.addons[existIdx].quantity <= 0) target.addons.splice(existIdx, 1);
-        } else if (delta > 0) {
-          target.addons.push({ addon, quantity: delta });
-        }
-        target.itemTotal = calcItemTotal(target.product, target.quantity, target.addons, target.ingredientes);
-
+        const newItems = changeOne(state.items, index, target => {
+          const addons = target.addons.map(entry => ({ ...entry }));
+          const existing = addons.find(entry => entry.addon.id === addon.id);
+          if (existing) existing.quantity += delta;
+          else if (delta > 0) addons.push({ addon, quantity: delta });
+          const remaining = addons.filter(entry => entry.quantity > 0);
+          return { ...target, addons: remaining, itemTotal: calcItemTotal(target.product, 1, remaining, target.ingredientes) };
+        }, (line, quantity) => ({
+          ...line, quantity, itemTotal: calcItemTotal(line.product, quantity, line.addons, line.ingredientes),
+        }));
         return { items: mergeSameItems(newItems) };
       }),
 
@@ -187,6 +153,13 @@ export const useCartStore = create<CartState>()(
         return { itemCount, subtotal, discount, surcharge, total };
       },
     }),
-    { name: 'american-way-cart-storage', storage: createJSONStorage(() => localStorage) }
+    {
+      name: 'american-way-cart-storage',
+      storage: createJSONStorage(() => localStorage),
+      merge: (saved, current) => {
+        const restored = saved as Partial<typeof current> | undefined;
+        return { ...current, ...restored, items: (restored?.items ?? current.items).flatMap(cartUnits) };
+      },
+    }
   )
 );

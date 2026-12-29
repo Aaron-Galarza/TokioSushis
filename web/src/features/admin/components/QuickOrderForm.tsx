@@ -7,6 +7,7 @@ import type { Product } from '@/types';
 
 import { Plus, Minus, X, ShoppingBag, Loader2, ChevronDown, Landmark } from 'lucide-react';
 import { AddressAutocomplete } from '@/features/checkout/components/AddressAutocomplete';
+import { groupManualLines } from '../utils/manualLines';
 import { useQuickOrder, type EditableOrder } from '../hooks/useQuickOrder';
 import type { AddressResult } from '@/features/checkout/hooks/useAddressSearch';
 import { PAYMENT_LABELS, TRANSFER_INFO } from '@/constants/admin';
@@ -370,9 +371,9 @@ export function QuickOrderForm({ products, categories, addons, onSuccess, origin
         onClose={() => setConfiguring(null)}
         onConfirm={(ingredientes, detail) => {
           if (configuring.lineId) {
-            setItems(current => current.map(item => item.lineId === configuring.lineId
+            setItems(current => groupManualLines(current.map(item => item.lineId === configuring.lineId
               ? { ...item, ingredientes, price: item.originalIndex === undefined ? detail.price : item.price }
-              : item));
+              : item)));
           } else addProduct(configuring.product.id, ingredientes, detail);
           setConfiguring(null);
         }} />}

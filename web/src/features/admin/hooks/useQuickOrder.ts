@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { orderLineLimitMessage } from '@/lib/orderLines';
+import { changeAddon, changeManualQuantity, groupManualLines, manualUnits } from '../utils/manualLines';
 import { couponAmount } from '@/lib/couponProducts';
 import { deliveryService } from '@/services/delivery.service';
 import { createAdminOrder, editAdminOrder } from '@/services/admin.service';
@@ -61,7 +63,7 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
     ...item, originalIndex: index, lineId: String(index),
     addons: (item.addons ?? []).map(addon => ({ ...addon, title: addon.title ?? addon.name ?? 'Adicional' })),
     ingredientes: item.ingredientes ?? [],
-  })));
+  })).flatMap(manualUnits));
   const [specialPrice, setSpecialPrice] = useState(original?.specialPrice?.toString() ?? '');
   const [couponCode, setCouponCode] = useState(original?.couponCode ?? '');
   const [notes, setNotes] = useState(original?.notes ?? '');
@@ -109,39 +111,13 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
   };
 
   const updateQty = (lineId: string, delta: number) => {
-    setItems(prev =>
-      prev
-        .map(i => (i.lineId === lineId ? { ...i, quantity: Math.min(999, i.quantity + delta) } : i))
-        .filter(i => i.quantity > 0)
-    );
+    const newId = crypto.randomUUID();
+    setItems(prev => changeManualQuantity(prev, lineId, delta, newId));
   };
 
-  const updateAddonQty = (lineId: string, addon: any, delta: number) => {
-    setItems(prev =>
-      prev.map(item => {
-        if (item.lineId !== lineId) return item;
-
-        const exists = item.addons.find(a => a.addonId === addon._id);
-
-        if (exists) {
-          const newQty = Math.min(10, exists.quantity + delta);
-          if (newQty <= 0) {
-            return { ...item, addons: item.addons.filter(a => a.addonId !== addon._id) };
-          }
-          return {
-            ...item,
-            addons: item.addons.map(a => (a.addonId === addon._id ? { ...a, quantity: newQty } : a)),
-          };
-        } else if (delta > 0) {
-          return {
-            ...item,
-            addons: [...item.addons, { addonId: addon._id, title: addon.title, price: addon.price, quantity: 1 }],
-          };
-        }
-
-        return item;
-      })
-    );
+  const updateAddonQty = (lineId: string, addon: Parameters<typeof changeAddon>[2], delta: number) => {
+    const remainderId = crypto.randomUUID();
+    setItems(current => changeAddon(current, lineId, addon, delta, remainderId));
   };
 
   const subtotal = items.reduce((sum, i) => {
@@ -151,9 +127,11 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
   }, 0);
 
   const enteredSpecialPrice = amount(specialPrice);
+  // Reconstruir las líneas originales solo para comparar y guardar el pedido.
+  const orderItems = original ? groupManualLines(items, true) : items;
   const couponMatches = !!original && original.couponCode === couponCode.trim() &&
     original.subtotal === subtotal && original.paymentMethod === paymentMethod && original.deliveryType === deliveryType &&
-    items.length === original.items.length && items.every((item, index) => {
+    orderItems.length === original.items.length && orderItems.every((item, index) => {
       const previous = original.items[index];
       return item.originalIndex === index && item.quantity === previous.quantity &&
         JSON.stringify(item.ingredientes) === JSON.stringify(previous.ingredientes ?? []) &&
@@ -189,6 +167,7 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
   const handleSubmit = async () => {
     if (busy.current) return;
     if (!customer.name.trim() || !customer.phone.trim()) return setError('Nombre y teléfono son obligatorios');
+    if (orderItems.length > 100) return setError(orderLineLimitMessage);
     if (!items.length) return setError('Agregá al menos un producto');
     if (deliveryType === 'delivery' && !address.trim()) return setError('Seleccioná o confirmá una dirección de entrega');
     if (deliveryType === 'delivery' && enteredDeliveryCost !== undefined && !validAmount(enteredDeliveryCost)) {
@@ -205,7 +184,7 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
     try {
       const payload = {
         customer: { ...customer, address: deliveryType === 'delivery' ? address : undefined },
-        items: items.map(i => ({
+        items: orderItems.map(i => ({
           ...(original ? { originalIndex: i.originalIndex } : {}),
           productId: i.productId,
           quantity: i.quantity,

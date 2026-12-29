@@ -48,7 +48,7 @@ Si faltó algo o hubo algún inconveniente, contanos por acá así podemos ayuda
       const title = item.title || 'Producto';
       const quantity = item.quantity || 1;
       const extras = (item.addons || [])
-        .map((a: any) => `    + ${a.quantity}x ${a.title || a.name}`)
+        .map((a: any) => `    + ${a.quantity * quantity}x ${a.title || a.name}`)
         .join('\n');
       const ingredientes = (item.ingredientes || [])
         .map((entry: any) => `    ↳ ${entry.cantidad}x ${entry.ingredienteNombre} (${entry.grupoNombre})`)
