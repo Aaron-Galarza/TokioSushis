@@ -77,10 +77,12 @@ function ingredientKey(entries: ItemInput['ingredientes']) {
   return JSON.stringify((entries ?? []).map(i => [i.grupoId, i.ingredienteId, i.cantidad ?? 1]).sort())
 }
 
-async function resolveOrderItem(item: ItemInput, original?: iCartItem): Promise<iCartItem> {
+async function resolveOrderItem(item: ItemInput, original?: iCartItem, allocated = 0): Promise<iCartItem> {
   const configurationChanged = !original || ingredientKey(item.ingredientes) !== ingredientKey(original.ingredientes)
   const previousAddons = new Map((original?.addons ?? []).map(addon => [addon.addonId, addon]))
-  const needsProduct = configurationChanged || item.quantity > (original?.quantity ?? 0) ||
+  // Las partes de una misma linea comparten las unidades y el stock ya descontado.
+  const remaining = Math.max(0, (original?.quantity ?? 0) - allocated)
+  const needsProduct = configurationChanged || item.quantity > remaining ||
     (item.addons ?? []).some(addon => !previousAddons.has(addon.addonId))
   const product = needsProduct ? await ProductService.viewById(item.productId) : null
   if (needsProduct) {
@@ -115,8 +117,8 @@ async function resolveOrderItem(item: ItemInput, original?: iCartItem): Promise<
     return { ...addon, title: extra.title, name: extra.title, price: extra.price }
   }))
 
-  const retainedDebit = Math.min(item.quantity, original?.stockDebited ?? 0)
-  const extraDebit = product?.controlStock ? Math.max(0, item.quantity - (original?.quantity ?? 0)) : 0
+  const retainedDebit = Math.min(item.quantity, remaining, Math.max(0, (original?.stockDebited ?? 0) - allocated))
+  const extraDebit = product?.controlStock ? Math.max(0, item.quantity - remaining) : 0
   return {
     productId: item.productId,
     title: original?.title ?? product!.title,
@@ -144,16 +146,17 @@ function savedDiscount(order: iOrder) {
 }
 
 export async function buildOrder(orderData: OrderInput, previous?: iOrder) {
-  const referenced = new Set<number>()
+  const referenced = new Map<number, number>()
   const items = await Promise.all(orderData.items.map((item: ItemInput) => {
     const index = item.originalIndex
     if (index === undefined) return resolveOrderItem(item)
     const original = previous?.items[index]
-    if (!original || String(original.productId) !== item.productId || referenced.has(index)) {
+    const allocated = referenced.get(index) ?? 0
+    if (!original || String(original.productId) !== item.productId || allocated + item.quantity > 999) {
       throw new AppError(400, 'Un producto de la edición no coincide con el pedido original')
     }
-    referenced.add(index)
-    return resolveOrderItem(item, original)
+    referenced.set(index, allocated + item.quantity)
+    return resolveOrderItem(item, original, allocated)
   }))
   const sameBasket = !!previous && items.length === previous.items.length && referenced.size === items.length &&
     orderData.items.every((item: ItemInput, index) => {
