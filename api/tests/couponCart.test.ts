@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { generateComandaHTML } from '../../web/src/features/admin/utils/generateComandaHTML';
 
-test('la salsa separa una unidad, la comanda la detalla y al quitarla vuelve a unirse', async () => {
+test('la salsa se suma una vez sin separar el producto ni perder la segunda unidad', async () => {
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
     getItem: () => null, setItem: () => {}, removeItem: () => {},
   } });
@@ -19,12 +19,12 @@ test('la salsa separa una unidad, la comanda la detalla y al quitarla vuelve a u
   const { subtotal, total, discount } = cart.getTotals();
   assert.equal(total, 39497);
   assert.equal(discount, 3000);
-  assert.deepEqual(items.map(i => [i.quantity, i.addons.length]), [[1, 1], [1, 0]]);
+  assert.deepEqual(items.map(i => [i.quantity, i.addons.length]), [[2, 1]]);
   const html = generateComandaHTML({
     _id: '12345678', createdAt: new Date(), subtotal, total, discountAmount: discount, discountPercent: 15, couponCode: 'TEST',
     items: items.map(i => ({ title: i.product.title, quantity: i.quantity, addons: i.addons.map(a => ({ title: a.addon.name, quantity: a.quantity })) })),
   });
-  assert.equal(html.match(/1x Clásica/g)?.length, 2);
+  assert.equal(html.match(/2x Clásica/g)?.length, 1);
   assert.equal(html.match(/1x Teriyaki/g)?.length, 1);
   assert.ok(html.includes('3.000') && html.includes('39.497'));
   cart.updateItemAddon(0, sauce, -1);
