@@ -33,7 +33,7 @@ export const generateComandaHTML = (order: any): string => {
       ${item.ingredientes?.length ? `<ul style="list-style: none; padding-left: 12px; margin: 3px 0; color: #444; font-size: 0.9em;">${item.ingredientes.map((entry: any) => `<li>&#8627; ${entry.cantidad}x ${escapeHtml(entry.ingredienteNombre)} (${escapeHtml(entry.grupoNombre)})</li>`).join('')}</ul>` : ''}
       ${item.addons && item.addons.length > 0 ? `
         <ul style="list-style: none; padding-left: 12px; margin: 3px 0; color: #444; font-size: 0.9em;">
-          ${item.addons.map((a: any) => `<li>&#8627; ${a.quantity * item.quantity}x ${escapeHtml(a.title || a.name)}</li>`).join('')}
+          ${item.addons.map((a: any) => `<li>&#8627; ${a.quantity}x ${escapeHtml(a.title || a.name)}</li>`).join('')}
         </ul>
       ` : ''}
     </div>

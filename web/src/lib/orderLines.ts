@@ -1,3 +1,22 @@
+import type { SelectedIngredient } from '@/types';
+
+export function ingredientKey(items: SelectedIngredient[] = []) {
+  return JSON.stringify(items.map(i => [i.grupoId, i.ingredienteId, i.cantidad, i.precio ?? 0]).sort());
+}
+
+export function lineTotal(price: number, quantity: number, ingredients: SelectedIngredient[] = [], extras: number) {
+  return (price + ingredients.reduce((sum, i) => sum + (i.precio ?? 0) * i.cantidad, 0)) * quantity + extras;
+}
+
+export function combineExtras<T extends { quantity: number }>(left: T[], right: T[], key: (a: T) => string) {
+  const byId = new Map(left.map(a => [key(a), a]));
+  for (const extra of right) {
+    const current = byId.get(key(extra));
+    byId.set(key(extra), current ? { ...current, quantity: current.quantity + extra.quantity } : extra);
+  }
+  return Array.from(byId.values());
+}
+
 type Line = { quantity: number };
 
 export function mergeLines<T extends Line>(items: T[], matches: (a: T, b: T) => boolean, resize: (line: T, quantity: number, incoming: T) => T) {
@@ -10,20 +29,14 @@ export function mergeLines<T extends Line>(items: T[], matches: (a: T, b: T) => 
   return merged;
 }
 
-export function changeOne<T extends Line>(items: T[], index: number, edit: (item: T) => T, remainder: (item: T, qty: number) => T) {
-  const item = items[index];
-  if (!item) return items;
-  const next = items.slice();
-  next[index] = edit({ ...item, quantity: 1 });
-  if (item.quantity > 1) next.splice(index + 1, 0, remainder(item, item.quantity - 1));
-  return next;
-}
-
-export function individualizeExtras<T extends Line & { addons: readonly unknown[] }>(
-  line: T, unit: (line: T, index: number) => T,
-): T[] {
-  if (!line.addons.length || line.quantity <= 1) return [line];
-  return Array.from({ length: line.quantity }, (_, index) => unit({ ...line, quantity: 1 }, index));
-}
-
 export const orderLineLimitMessage = 'El pedido admite hasta 100 líneas. Reducí la cantidad de productos o dividí el pedido.';
+
+export const maxExtras = 10;
+export function quantityError(items: {quantity: number; addons: {quantity: number}[]}[]) {
+  if (items.length > 100) return orderLineLimitMessage;
+  if (items.some(i => i.quantity > 999)) return 'El máximo es de 999 unidades por producto.';
+  if (items.some(i => i.addons.some(a => a.quantity > maxExtras))) {
+    return 'Podés elegir hasta 10 unidades de cada adicional por grupo. Revisá las cantidades.';
+  }
+  return '';
+}

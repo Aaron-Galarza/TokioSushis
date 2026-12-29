@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { orderLineLimitMessage } from '@/lib/orderLines';
-import { changeAddon, changeManualQuantity, groupManualLines, manualUnits } from '../utils/manualLines';
+import { quantityError } from '@/lib/orderLines';
+import { changeAddon, changeManualQuantity, groupManualLines, manualTotal, submissionLines } from '../utils/manualLines';
 import { couponAmount } from '@/lib/couponProducts';
 import { deliveryService } from '@/services/delivery.service';
 import { createAdminOrder, editAdminOrder } from '@/services/admin.service';
@@ -12,6 +12,7 @@ import type { Product, SelectedIngredient } from '@/types';
 export interface LineItem {
   lineId: string;
   originalIndex?: number;
+  origins?: number[];
   productId: string;
   title: string;
   price: number;
@@ -59,11 +60,11 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
   const [deliveryEstimate, setDeliveryEstimate] = useState<number | null>(null);
   const [deliveryLoading, setDeliveryLoading] = useState(false);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
-  const [items, setItems] = useState<LineItem[]>(() => (original?.items ?? []).map((item, index) => ({
+  const [items, setItems] = useState<LineItem[]>(() => groupManualLines((original?.items ?? []).map((item, index) => ({
     ...item, originalIndex: index, lineId: String(index),
     addons: (item.addons ?? []).map(addon => ({ ...addon, title: addon.title ?? addon.name ?? 'Adicional' })),
     ingredientes: item.ingredientes ?? [],
-  })).flatMap(manualUnits));
+  }))));
   const [specialPrice, setSpecialPrice] = useState(original?.specialPrice?.toString() ?? '');
   const [couponCode, setCouponCode] = useState(original?.couponCode ?? '');
   const [notes, setNotes] = useState(original?.notes ?? '');
@@ -101,39 +102,29 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
   const addProduct = (productId: string, ingredientes: SelectedIngredient[] = [], detail?: Product) => {
     const prod = products.find((p: any) => p._id === productId);
     if (!prod) return;
-    const key = JSON.stringify(ingredientes.map(i => [i.grupoId, i.ingredienteId, i.cantidad]).sort());
-    setItems(current => {
-      const exists = current.find(i => i.originalIndex === undefined && i.productId === productId && JSON.stringify(i.ingredientes.map(x => [x.grupoId, x.ingredienteId, x.cantidad]).sort()) === key && !i.addons.length);
-      return exists
-        ? current.map(i => i.lineId === exists.lineId ? { ...i, quantity: Math.min(999, i.quantity + 1) } : i)
-        : [...current, { lineId: crypto.randomUUID(), productId, title: prod.title, price: detail?.price ?? prod.price, quantity: 1, addons: [], ingredientes }];
-    });
+    const line = { lineId: crypto.randomUUID(), productId, title: prod.title, price: detail?.price ?? prod.price, quantity: 1, addons: [], ingredientes };
+    setItems(current => groupManualLines([...current, line]));
   };
 
   const updateQty = (lineId: string, delta: number) => {
-    const newId = crypto.randomUUID();
-    setItems(prev => changeManualQuantity(prev, lineId, delta, newId));
+    setItems(prev => changeManualQuantity(prev, lineId, delta));
   };
 
   const updateAddonQty = (lineId: string, addon: Parameters<typeof changeAddon>[2], delta: number) => {
-    const remainderId = crypto.randomUUID();
-    setItems(current => changeAddon(current, lineId, addon, delta, remainderId));
+    setItems(current => changeAddon(current, lineId, addon, delta));
   };
 
-  const subtotal = items.reduce((sum, i) => {
-    const addonsTotal = i.addons.reduce((s, a) => s + a.price * a.quantity, 0);
-    const ingredientsTotal = i.ingredientes.reduce((s, entry) => s + (entry.precio ?? 0) * entry.cantidad, 0);
-    return sum + (i.price + ingredientsTotal + addonsTotal) * i.quantity;
-  }, 0);
+  const subtotal = items.reduce((sum, line) => sum + manualTotal(line), 0);
 
   const enteredSpecialPrice = amount(specialPrice);
-  // Reconstruir las líneas originales solo para comparar y guardar el pedido.
-  const orderItems = original ? groupManualLines(items, true) : items;
+  const orderItems = original ? submissionLines(items, original.items) : items;
   const couponMatches = !!original && original.couponCode === couponCode.trim() &&
     original.subtotal === subtotal && original.paymentMethod === paymentMethod && original.deliveryType === deliveryType &&
-    orderItems.length === original.items.length && orderItems.every((item, index) => {
-      const previous = original.items[index];
-      return item.originalIndex === index && item.quantity === previous.quantity &&
+    orderItems.length === original.items.length && new Set(orderItems.map(i => i.originalIndex)).size === orderItems.length &&
+    orderItems.every(item => {
+      if (item.originalIndex === undefined) return false;
+      const previous = original.items[item.originalIndex];
+      return item.quantity === previous.quantity &&
         JSON.stringify(item.ingredientes) === JSON.stringify(previous.ingredientes ?? []) &&
         JSON.stringify(item.addons.map(a => [a.addonId, a.quantity])) === JSON.stringify((previous.addons ?? []).map(a => [a.addonId, a.quantity]));
     });
@@ -167,7 +158,8 @@ export function useQuickOrder(products: any[], onSuccess: () => void, original?:
   const handleSubmit = async () => {
     if (busy.current) return;
     if (!customer.name.trim() || !customer.phone.trim()) return setError('Nombre y teléfono son obligatorios');
-    if (orderItems.length > 100) return setError(orderLineLimitMessage);
+    const limitError = quantityError(orderItems);
+    if (limitError) return setError(limitError);
     if (!items.length) return setError('Agregá al menos un producto');
     if (deliveryType === 'delivery' && !address.trim()) return setError('Seleccioná o confirmá una dirección de entrega');
     if (deliveryType === 'delivery' && enteredDeliveryCost !== undefined && !validAmount(enteredDeliveryCost)) {

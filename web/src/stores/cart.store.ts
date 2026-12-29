@@ -1,6 +1,6 @@
 'use client';
 
-import { changeOne, individualizeExtras, mergeLines } from '@/lib/orderLines';
+import { combineExtras, ingredientKey, lineTotal, mergeLines } from '@/lib/orderLines';
 import { couponProducts, couponAmount } from '@/lib/couponProducts';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -9,20 +9,27 @@ import type { SelectedIngredient } from '@/types';
 
 // 🛠️ HELPERS
 const calcItemTotal = (prod: Product, qty: number, addons: CartAddon[], ingredientes: SelectedIngredient[] = []) =>
-  qty * (prod.price + addons.reduce((sum, a) => sum + a.addon.price * a.quantity, 0)
-    + ingredientes.reduce((sum, item) => sum + (item.precio ?? 0) * item.cantidad, 0));
-
-const ingredientKey = (items: SelectedIngredient[] = []) => items.map(item => `${item.grupoId}:${item.ingredienteId}:${item.cantidad}:${item.precio ?? 0}`).sort().join('|');
-
-const cartUnits = (line: CartItem) => individualizeExtras(line, unit => ({
-  ...unit, itemTotal: calcItemTotal(unit.product, 1, unit.addons, unit.ingredientes),
-}));
+  lineTotal(prod.price, qty, ingredientes, addons.reduce((sum, a) => sum + a.addon.price * a.quantity, 0));
 
 const mergeSameItems = (items: CartItem[]) => mergeLines(items,
-  (a, b) => !a.addons.length && !b.addons.length && a.product.id === b.product.id && a.product.price === b.product.price &&
+  (a, b) => a.product.id === b.product.id && a.product.price === b.product.price &&
     ingredientKey(a.ingredientes) === ingredientKey(b.ingredientes),
-  (_, quantity, item) => ({ ...item, quantity, itemTotal: calcItemTotal(item.product, quantity, item.addons, item.ingredientes) }),
+  (previous, quantity, item) => {
+    const addons = combineExtras(previous.addons, item.addons, a => a.addon.id);
+    return { ...item, quantity, addons, itemTotal: calcItemTotal(item.product, quantity, addons, item.ingredientes) };
+  },
 );
+
+function restoreLine(item: CartItem) {
+  const { product, quantity, ingredientes } = item;
+  const addons = item.addons ?? [];
+  const total = calcItemTotal(product, quantity, addons, ingredientes);
+  // Un carrito anterior puede tener cantidades por unidad. Conservar el importe guardado.
+  if (quantity > 1 && total !== item.itemTotal && calcItemTotal(product, 1, addons, ingredientes) * quantity === item.itemTotal) {
+    return { ...item, addons: addons.map(a => ({ ...a, quantity: a.quantity * quantity })) };
+  }
+  return { ...item, addons, itemTotal: total };
+}
 
 export function summarizeCartItems(items: readonly CartItem[]) {
   let itemCount = 0;
@@ -78,15 +85,16 @@ export const useCartStore = create<CartState>()(
 
       addItem: (product, quantity, addons, ingredientes = []) => set((state) => {
         const line = { product, quantity, addons, ingredientes, itemTotal: calcItemTotal(product, quantity, addons, ingredientes) };
-        return { items: mergeSameItems([...state.items, ...cartUnits(line)]) };
+        return { items: mergeSameItems([...state.items, line]) };
       }),
 
       updateItemIngredients: (index, ingredientes, product) => set(state => {
         const items = [...state.items];
         const original = items[index];
         if (!original) return state;
-        const updated: CartItem = { ...original, product, quantity: 1, ingredientes,
-          itemTotal: calcItemTotal(product, 1, original.addons, ingredientes) };
+        const addons = original.quantity === 1 ? original.addons : [];
+        const updated: CartItem = { ...original, product, quantity: 1, ingredientes, addons,
+          itemTotal: calcItemTotal(product, 1, addons, ingredientes) };
         if (original.quantity > 1) {
           items[index] = { ...original, quantity: original.quantity - 1,
             itemTotal: calcItemTotal(original.product, original.quantity - 1, original.addons, original.ingredientes) };
@@ -104,7 +112,6 @@ export const useCartStore = create<CartState>()(
         if (!original) return state;
         newItems[index] = { ...original, quantity: qty,
           itemTotal: calcItemTotal(original.product, qty, original.addons, original.ingredientes) };
-        newItems.splice(index, 1, ...cartUnits(newItems[index]));
         return { items: newItems };
       }),
 
@@ -112,17 +119,15 @@ export const useCartStore = create<CartState>()(
         const item = state.items[index];
         if (!item) return state;
 
-        const newItems = changeOne(state.items, index, target => {
-          const addons = target.addons.map(entry => ({ ...entry }));
-          const existing = addons.find(entry => entry.addon.id === addon.id);
-          if (existing) existing.quantity += delta;
-          else if (delta > 0) addons.push({ addon, quantity: delta });
-          const remaining = addons.filter(entry => entry.quantity > 0);
-          return { ...target, addons: remaining, itemTotal: calcItemTotal(target.product, 1, remaining, target.ingredientes) };
-        }, (line, quantity) => ({
-          ...line, quantity, itemTotal: calcItemTotal(line.product, quantity, line.addons, line.ingredientes),
-        }));
-        return { items: mergeSameItems(newItems) };
+        const addons = item.addons.map(entry => ({ ...entry }));
+        const existing = addons.find(entry => entry.addon.id === addon.id);
+        if (existing) existing.quantity += delta;
+        else if (delta > 0) addons.push({ addon, quantity: delta });
+        const remaining = addons.filter(entry => entry.quantity > 0);
+        const items = state.items.slice();
+        items[index] = { ...item, addons: remaining,
+          itemTotal: calcItemTotal(item.product, item.quantity, remaining, item.ingredientes) };
+        return { items };
       }),
 
       clearCart: () => set({ items: [], coupon: null, paymentMethod: null }),
@@ -158,7 +163,7 @@ export const useCartStore = create<CartState>()(
       storage: createJSONStorage(() => localStorage),
       merge: (saved, current) => {
         const restored = saved as Partial<typeof current> | undefined;
-        return { ...current, ...restored, items: (restored?.items ?? current.items).flatMap(cartUnits) };
+        return { ...current, ...restored, items: mergeSameItems((restored?.items ?? current.items).map(restoreLine)) };
       },
     }
   )

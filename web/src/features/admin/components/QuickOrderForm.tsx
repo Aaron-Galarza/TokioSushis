@@ -1,5 +1,6 @@
 'use client';
 
+import { maxExtras } from '@/lib/orderLines';
 import { ProductPicker, type PickerCategory } from './ui/ProductPicker';
 import { useState } from 'react';
 import { ProductConfigurator } from '@/features/menu/components/ProductConfigurator';
@@ -7,7 +8,7 @@ import type { Product } from '@/types';
 
 import { Plus, Minus, X, ShoppingBag, Loader2, ChevronDown, Landmark } from 'lucide-react';
 import { AddressAutocomplete } from '@/features/checkout/components/AddressAutocomplete';
-import { groupManualLines } from '../utils/manualLines';
+import { changeIngredients } from '../utils/manualLines';
 import { useQuickOrder, type EditableOrder } from '../hooks/useQuickOrder';
 import type { AddressResult } from '@/features/checkout/hooks/useAddressSearch';
 import { PAYMENT_LABELS, TRANSFER_INFO } from '@/constants/admin';
@@ -276,6 +277,7 @@ export function QuickOrderForm({ products, categories, addons, onSuccess, origin
                                   <span className="font-bold min-w-[8px] text-center">{quantity}</span>
                                   <button
                                     type="button"
+                                    disabled={quantity >= maxExtras}
                                     onClick={() => updateAddonQty(item.lineId, a, 1)}
                                     className="w-3.5 h-3.5 rounded-sm bg-black/10 hover:bg-black/20 flex items-center justify-center text-black"
                                   >
@@ -371,9 +373,9 @@ export function QuickOrderForm({ products, categories, addons, onSuccess, origin
         onClose={() => setConfiguring(null)}
         onConfirm={(ingredientes, detail) => {
           if (configuring.lineId) {
-            setItems(current => groupManualLines(current.map(item => item.lineId === configuring.lineId
-              ? { ...item, ingredientes, price: item.originalIndex === undefined ? detail.price : item.price }
-              : item)));
+            const id = configuring.lineId;
+            const newId = crypto.randomUUID();
+            setItems(current => changeIngredients(current, id, ingredientes, detail.price, newId));
           } else addProduct(configuring.product.id, ingredientes, detail);
           setConfiguring(null);
         }} />}

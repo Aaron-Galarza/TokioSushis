@@ -23,7 +23,7 @@ export function OrderItemList({ items }: OrderItemListProps) {
   return (
     <div className="space-y-1">
       {items?.map((item, i) => {
-        const totalAddonsQty = item.addons?.reduce((sum, a) => sum + item.quantity * (a.quantity ?? 0), 0) ?? 0;
+        const totalAddonsQty = item.addons?.reduce((sum, a) => sum + (a.quantity ?? 0), 0) ?? 0;
         return (
           <div key={i} className="text-sm">
             <div className="flex justify-between">
@@ -36,12 +36,12 @@ export function OrderItemList({ items }: OrderItemListProps) {
                 )}
               </span>
               <span className="text-white/40 shrink-0 ml-2">
-                ${((item.price + (item.precioIngredientes ?? 0) + (item.addons ?? []).reduce((sum, addon) => sum + (addon.price ?? 0) * addon.quantity, 0)) * item.quantity).toLocaleString('es-AR')}
+                ${((item.price + (item.precioIngredientes ?? 0)) * item.quantity + (item.addons ?? []).reduce((sum, addon) => sum + (addon.price ?? 0) * addon.quantity, 0)).toLocaleString('es-AR')}
               </span>
             </div>
             {item.addons && item.addons.length > 0 && (
               <p className="text-[11px] text-white/30 pl-4 mt-0.5">
-                + {item.addons.map((a) => `${a.quantity * item.quantity}x ${a.title}`).join(', ')}
+                + {item.addons.map((a) => `${a.quantity}x ${a.title}`).join(', ')}
               </p>
             )}
             {!!item.ingredientes?.length && <p className="mt-0.5 pl-4 text-[11px] text-white/40">{item.ingredientes.map(entry => `${entry.cantidad}× ${entry.ingredienteNombre}`).join(' · ')}</p>}

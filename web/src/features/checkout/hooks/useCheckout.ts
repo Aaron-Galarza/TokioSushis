@@ -2,7 +2,7 @@
 
 import { useStoreStatus } from '@/features/menu/hooks/useStoreStatus';
 import { useRef, useState } from 'react';
-import { orderLineLimitMessage } from '@/lib/orderLines';
+import { quantityError } from '@/lib/orderLines';
 import { couponProducts, pairedProductIds } from '@/lib/couponProducts';
 import { useRouter } from 'next/navigation';
 import { useCartStore } from '@/stores/cart.store';
@@ -86,10 +86,10 @@ export function useCheckout() {
       return false;
     }
     const reason = !isOpen ? 'El local no está recibiendo pedidos.'
-      : items.length > 100 ? orderLineLimitMessage
+
       : !items.length ? 'Tu carrito está vacío.'
       : couponLoading || isDeliveryLoading ? 'Esperá a que termine el cálculo y volvé a confirmar.'
-      : '';
+      : quantityError(items);
     setSubmitError(reason);
     return !reason;
   };

@@ -1,3 +1,4 @@
+import { maxExtras } from '@/lib/orderLines';
 import { useMemo } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { formatPrice } from '@/lib/format';
@@ -71,6 +72,7 @@ export function CartItemExtrasPanel({ availableAddons, getAddonQty, onAddonChang
                         {qty}
                       </span>
                       <button
+                        disabled={qty >= maxExtras}
                         onClick={e => { e.preventDefault(); e.stopPropagation(); onAddonChange(addon, 1); }}
                         className="p-1 text-white/50 hover:text-white transition-colors"
                       >
