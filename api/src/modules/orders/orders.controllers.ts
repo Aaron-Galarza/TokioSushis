@@ -1,3 +1,4 @@
+import { savedLines } from './orderAmounts'
 import { findTrackedOrder, trackingSigner } from './orders.tracking'
 import { Request, Response } from 'express'
 import * as OrderService from './orders.service'
@@ -73,7 +74,8 @@ export const updateStatusOrder = asyncHandler(async (req: Request, res: Response
   if (!order) return sendError(res, 'Pedido no encontrado', 404)
 
   if (status) void notifyAdmins('order-updated', { id, status })
-  return sendSucces(res, order, 200)
+  const result = order.toObject()
+  return sendSucces(res, { ...result, items: savedLines(result) }, 200)
 })
 
 export const deleteOrder = asyncHandler(async (req: Request, res: Response) => {

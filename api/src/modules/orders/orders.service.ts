@@ -1,3 +1,4 @@
+import { lineAmount, savedLines } from './orderAmounts'
 import { iOrder, iCartItem, iCartAddon, OrderModel, OrderStatus } from './orders.model'
 import { couponAmount } from '../coupons/couponAmount'
 import * as CouponService from '../coupons/coupons.services'
@@ -131,11 +132,6 @@ async function resolveOrderItem(item: ItemInput, original?: iCartItem, allocated
   }
 }
 
-function unitAmount(item: iCartItem) {
-  return item.price + (item.precioIngredientes ?? 0) +
-    (item.addons ?? []).reduce((sum, addon) => sum + addon.price * addon.quantity, 0)
-}
-
 function savedDiscount(order: iOrder) {
   return order.discountAmount ?? couponAmount(
     order.items,
@@ -161,10 +157,10 @@ export async function buildOrder(orderData: OrderInput, previous?: iOrder) {
   const sameBasket = !!previous && items.length === previous.items.length && referenced.size === items.length &&
     orderData.items.every((item: ItemInput, index) => {
       const original = previous.items[item.originalIndex!]
-      return original.quantity === items[index].quantity && unitAmount(original) === unitAmount(items[index])
+      return original.quantity === items[index].quantity && lineAmount(original) === lineAmount(items[index])
     })
 
-  const subTotal = items.reduce((sum, item) => sum + unitAmount(item) * item.quantity, 0)
+  const subTotal = items.reduce((sum, item) => sum + lineAmount(item), 0)
 
   let total = subTotal
   let discountPercent = 0
@@ -327,6 +323,7 @@ export async function editOrder(id: string, input: EditOrderInput) {
   const original = await OrderModel.findById(id).lean()
   if (!original || original.deleted) return null
   assertEditable(original, input.revision)
+  original.items = savedLines(original)
   const payload = await buildOrder(input, original)
 
   return mongoose.connection.transaction(async session => {
@@ -351,7 +348,7 @@ export async function listOrders(page: number, status?: OrderStatus, range?: Ran
       .sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 25).limit(26).lean(),
     OrderModel.aggregate([{ $match: filter }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
   ])
-  return { data: rows.slice(0, 25), hasMore: rows.length > 25, counts: Object.fromEntries(groups.map(g => [g._id, g.count])) }
+  return { data: rows.slice(0, 25).map(row => ({ ...row, items: savedLines(row) })), hasMore: rows.length > 25, counts: Object.fromEntries(groups.map(g => [g._id, g.count])) }
 }
 
 // Reemplazar la función update en orders.service.ts

@@ -1,3 +1,4 @@
+import { lineAmount, savedLines } from './orderAmounts'
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { OrderModel } from './orders.model';
 
@@ -32,7 +33,7 @@ export async function findTrackedOrder(authorization?: string) {
     paymentMethod: order.paymentMethod,
     status: order.status,
     notes: order.notes ?? '',
-    items: order.items.map(item => {
+    items: savedLines(order).map(item => {
       const addons = (item.addons ?? []).map(addon => ({
         name: addon.title ?? addon.name, quantity: addon.quantity,
       }));
@@ -41,8 +42,7 @@ export async function findTrackedOrder(authorization?: string) {
         quantity: item.quantity,
         addons,
         ingredientes: (item.ingredientes ?? []).map(entry => ({ nombre: entry.ingredienteNombre, cantidad: entry.cantidad })),
-        itemTotal: (item.price + (item.precioIngredientes ?? 0) +
-          (item.addons ?? []).reduce((sum, addon) => sum + addon.price * addon.quantity, 0)) * item.quantity,
+        itemTotal: lineAmount(item),
       };
     }),
     subtotal: order.subtotal,
