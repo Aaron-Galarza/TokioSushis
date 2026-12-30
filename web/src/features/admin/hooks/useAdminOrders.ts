@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { fetchAdminOrders, updateOrderStatus as apiUpdateStatus, deleteOrder as apiDeleteOrder } from '@/services/admin.service';
+import { fetchAdminOrders, updateOrderStatus as apiUpdateStatus, assignPendingDeliveryCost as apiAssignPendingDeliveryCost, deleteOrder as apiDeleteOrder } from '@/services/admin.service';
 import type { AdminRange } from '@/services/admin.service';
 
 // 🔥 Sumamos 'delivered' a los filtros válidos del Frontend
@@ -44,6 +44,12 @@ export function useAdminOrders(allStatuses = false) {
     return response.data.data;
   }, [reload]);
 
+  const assignDeliveryCost = useCallback(async (order: any, cost: number) => {
+    const response = await apiAssignPendingDeliveryCost(order._id, cost, order.__v ?? 0);
+    void reload();
+    return response.data.data;
+  }, [reload]);
+
   const removeOrder = useCallback(async (id: string, restock?: boolean) => {
     await apiDeleteOrder(id, restock);
     reload();
@@ -61,6 +67,7 @@ export function useAdminOrders(allStatuses = false) {
     oCounts,
     stale, filteredOrders,
     updateStatus,
+    assignDeliveryCost,
     removeOrder,
     reload
   };

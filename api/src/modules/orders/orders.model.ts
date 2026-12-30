@@ -58,6 +58,11 @@ export interface iOrder extends Document {
   paymentMethod: PaymentMethod;
   deliveryPending?: boolean;
   deliveryCost: number;
+  deliveryCostAssignment?: {
+    amount: number;
+    assignedAt: Date;
+    assignedBy: string;
+  };
   surcharge: number; // NUEVO: Monto exacto del recargo por tarjeta de crédito
   delivery?: {
     address?: string;
@@ -122,6 +127,11 @@ const OrderSchema = new Schema<iOrder>({
   paymentMethod: { type: String, enum: validPaymentMethods, required: true },
   deliveryPending: { type: Boolean },
   deliveryCost: { type: Number, default: 0, min: 0 },
+  deliveryCostAssignment: {
+    amount: { type: Number, min: 0 },
+    assignedAt: { type: Date },
+    assignedBy: { type: String },
+  },
   surcharge: { type: Number, default: 0, min: 0 }, // NUEVO: Guardamos el recargo en la BD
   delivery: {
     address: { type: String },

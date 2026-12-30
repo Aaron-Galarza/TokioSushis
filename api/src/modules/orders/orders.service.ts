@@ -324,6 +324,9 @@ export async function editOrder(id: string, input: EditOrderInput) {
   if (!original || original.deleted) return null
   assertEditable(original, input.revision)
   original.items = savedLines(original)
+  if (original.deliveryPending && input.deliveryCost !== undefined) {
+    throw new AppError(409, 'El costo pendiente debe asignarse desde la acción de confirmación de envío')
+  }
   const payload = await buildOrder(input, original)
 
   return mongoose.connection.transaction(async session => {
@@ -379,6 +382,9 @@ export const update = async (
     if (newStatus !== undefined) updateData.status = newStatus;
 
     if (newDeliveryCost !== undefined) {
+      if (oldOrder.deliveryPending) {
+        throw new AppError(409, 'El costo pendiente debe asignarse desde la acción de confirmación de envío')
+      }
       if (!canEditOrder(oldStatus) || (newStatus && !canEditOrder(newStatus))) {
         throw new AppError(409, 'Solo se puede editar el envío de pedidos pendientes o en proceso')
       }
@@ -419,6 +425,48 @@ export const update = async (
 
 
     return updatedOrder;
+  });
+};
+
+export const assignPendingDeliveryCost = async (id: string, cost: number, revision: number, adminId: string): Promise<iOrder | null> => {
+  return mongoose.connection.transaction(async session => {
+    const order = await OrderModel.findById(id).session(session);
+    if (!order || order.deleted) return null;
+    if (order.deliveryType !== 'delivery' || !order.deliveryPending) {
+      throw new AppError(409, 'El pedido ya no tiene un costo de envío pendiente')
+    }
+    if (!canEditOrder(order.status)) throw new AppError(409, 'Solo se pueden editar pedidos pendientes o en proceso')
+    if ((order.__v ?? 0) !== revision) throw new AppError(409, 'El pedido cambió. Actualizá la lista antes de asignar el envío.')
+
+    const discount = order.specialPrice === undefined ? savedDiscount(order) : 0;
+    const baseTotal = order.subtotal - discount + cost;
+    const recalculated = applyCreditSurcharge(baseTotal, order.paymentMethod);
+    const changes: Record<string, unknown> = {
+      deliveryPending: false,
+      deliveryCost: cost,
+      deliveryCostAssignment: { amount: cost, assignedAt: new Date(), assignedBy: adminId },
+      surcharge: recalculated.surcharge,
+    };
+    if (order.specialPrice !== undefined) {
+      const priceAdjustment = calculateSpecialPriceAdjustment(recalculated.total, order.specialPrice, cost);
+      Object.assign(changes, {
+        specialPriceAdjustmentAmount: priceAdjustment.adjustmentAmount,
+        specialPriceAdjustmentPercent: priceAdjustment.adjustmentPercent,
+        discountAmount: priceAdjustment.discountAmount,
+        discountPercent: priceAdjustment.discountPercent,
+        total: priceAdjustment.total,
+      });
+    } else {
+      changes.total = Math.max(0, recalculated.total);
+    }
+
+    const updated = await OrderModel.findOneAndUpdate(
+      { _id: id, __v: revision, deliveryPending: true, deliveryType: 'delivery', status: { $in: ['pending', 'in-preparation'] }, deleted: { $ne: true } },
+      { $set: changes, $inc: { __v: 1 } },
+      { returnDocument: 'after', session },
+    );
+    if (!updated) throw new AppError(409, 'El pedido cambió o el costo ya fue asignado. Actualizá la lista.')
+    return updated;
   });
 };
 

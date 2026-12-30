@@ -62,10 +62,12 @@ export function OrderExpandedDetail({ order, isDelivery, transition, onStatus, o
       )}
 
       {isDelivery && (
-        <div className="flex flex-wrap items-center gap-2 bg-[#111] border border-white/5 rounded-lg px-3 py-2">
+        <div className={`flex flex-wrap items-center gap-2 bg-[#111] border rounded-lg px-3 py-2 ${order.deliveryPending ? 'border-amber-500/40' : 'border-white/5'}`}>
           <Bike className="w-3.5 h-3.5 text-blue-400 shrink-0" />
           <span className="text-white/40 text-xs flex-1">Costo de envío</span>
-          <span className="text-white text-xs font-semibold">${(order.deliveryCost ?? 0).toLocaleString('es-AR')}</span>
+          {order.deliveryPending
+            ? <span role="alert" className="text-amber-300 text-xs font-bold">Costo de envío pendiente</span>
+            : <span className="text-white text-xs font-semibold">${(order.deliveryCost ?? 0).toLocaleString('es-AR')}</span>}
         </div>
       )}
 

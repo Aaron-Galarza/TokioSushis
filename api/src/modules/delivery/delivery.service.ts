@@ -9,6 +9,9 @@ export const calculateDelivery = async (lat: number | string, lng: number | stri
   if (config.freeDelivery) {
     return { distanceKm: null, deliveryCost: 0, details: { baseCost: 0, rainSurcharge: 0, isRaining: config.isRaining, freeDelivery: true } };
   }
+  if (config.kmRanges.length === 0) {
+    throw new Error('No hay tarifas de envío configuradas');
+  }
   const distanceKm = await calculateDistanceKm(numLat, numLng);
 
   let baseCost = 0;

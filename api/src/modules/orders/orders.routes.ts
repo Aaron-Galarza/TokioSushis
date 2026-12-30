@@ -21,6 +21,7 @@ router.post('/', ordersLimiter, (req, res, next) => {
 router.get('/tracking', orderTrackingLimiter, OrderController.trackOrder);
 router.post('/admin', isAdmin, ordersLimiter, validate(manualOrderSchema), OrderController.createOrder);
 router.put('/admin/:id/details', isAdmin, validate(editOrderSchema), OrderController.editOrderDetails);
+router.put('/admin/:id/delivery-cost', isAdmin, OrderController.assignPendingDeliveryCost);
 router.put('/admin/:id', isAdmin, OrderController.updateStatusOrder)
 router.get('/admin', isAdmin, OrderController.getAllOrders);
 router.get('/admin/range', isAdmin, OrderController.getOrdersRange);

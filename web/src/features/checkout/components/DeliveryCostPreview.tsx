@@ -52,7 +52,7 @@ export const DeliveryCostPreview = () => {
       <div className="flex items-start gap-3 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 mt-4 animate-in fade-in slide-in-from-top-2 duration-300">
         <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
         <span className="text-sm font-medium">
-          No pudimos calcular el envío. Verificá que la dirección sea correcta.
+          No pudimos calcular el costo de envío. Podés completar el pedido; el local te confirmará el importe antes de coordinar la entrega.
         </span>
       </div>
     );

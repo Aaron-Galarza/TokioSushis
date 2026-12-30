@@ -78,6 +78,21 @@ export const updateStatusOrder = asyncHandler(async (req: Request, res: Response
   return sendSucces(res, { ...result, items: savedLines(result) }, 200)
 })
 
+export const assignPendingDeliveryCost = asyncHandler(async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  const { deliveryCost, revision } = req.body ?? {}
+  if (typeof deliveryCost !== 'number' || !Number.isFinite(deliveryCost) || deliveryCost < 0) {
+    return sendError(res, 'Costo de envío inválido', 400)
+  }
+  if (!Number.isInteger(revision) || revision < 0) return sendError(res, 'Revisión de pedido inválida', 400)
+  const adminId = typeof req.user === 'object' && req.user && typeof req.user.id === 'string' ? req.user.id : ''
+  if (!adminId) return sendError(res, 'No se pudo identificar al administrador', 401)
+  const order = await OrderService.assignPendingDeliveryCost(id, deliveryCost, revision, adminId)
+  if (!order) return sendError(res, 'Pedido no encontrado', 404)
+  void notifyAdmins('order-updated', { id, status: order.status })
+  return sendSucces(res, order, 200)
+})
+
 export const deleteOrder = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string
 

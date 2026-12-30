@@ -25,9 +25,10 @@ interface Props {
   updateStatus: (id: string, status: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onEdit: (order: EditableOrder) => void;
+  onAssignDeliveryCost: (order: any, cost: number) => Promise<void>;
 }
 
-export function OrdersPanel({ sFilter, setSFilter, oCounts, filteredOrders, expandedId, setExpandedId, updateStatus, onDelete, onEdit }: Props) {
+export function OrdersPanel({ sFilter, setSFilter, oCounts, filteredOrders, expandedId, setExpandedId, updateStatus, onDelete, onEdit, onAssignDeliveryCost }: Props) {
   return (
     <>
       <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-2 mb-5">
@@ -69,6 +70,7 @@ export function OrdersPanel({ sFilter, setSFilter, oCounts, filteredOrders, expa
             onStatus={updateStatus}
             onDelete={onDelete}
             onEdit={() => onEdit(o)}
+            onAssignDeliveryCost={onAssignDeliveryCost}
           />
         ))}
       </div>
