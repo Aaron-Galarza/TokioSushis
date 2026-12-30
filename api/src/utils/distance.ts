@@ -34,6 +34,7 @@ export const calculateDistanceKm = async (clientLat: number, clientLng: number):
   url.searchParams.set('access_token', token);
   url.searchParams.set('geometries', 'geojson');
   url.searchParams.set('overview', 'false'); // overview=false hace que devuelva solo el resumen de metros
+  url.searchParams.set('alternatives', 'true');
 
   let response: Response;
   try {
@@ -49,9 +50,15 @@ export const calculateDistanceKm = async (clientLat: number, clientLng: number):
   }
 
   const data = await response.json();
-  const distanceMeters = data?.routes?.[0]?.distance;
+  const routes = Array.isArray(data?.routes) ? data.routes : [];
+  const validDistances = routes
+    .map((route: { distance?: unknown } | null) => route?.distance)
+    .filter((distance: unknown): distance is number =>
+      typeof distance === 'number' && Number.isFinite(distance) && distance >= 0,
+    );
+  const distanceMeters = validDistances.length > 0 ? Math.min(...validDistances) : undefined;
 
-  if (typeof distanceMeters !== 'number') {
+  if (distanceMeters === undefined) {
     throw new AppError(400, 'No se encontro una ruta valida para esas coordenadas');
   }
 
