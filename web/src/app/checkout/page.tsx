@@ -108,11 +108,11 @@ export default function CheckoutPage() {
             <div className="mt-3 bg-[#1A1A1A] border border-primary/25 rounded-xl p-4 flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
               <div className="flex items-center gap-2 text-primary">
                 <Landmark className="w-4 h-4" />
-                <span className="text-sm font-bold">Datos para transferir</span>
+                <span className="text-sm font-bold">Datos para transferir a {TRANSFER_INFO.provider}</span>
               </div>
               <div className="flex items-center justify-between gap-3 bg-[#111] rounded-lg px-3 py-2.5">
                 <div>
-                  <p className="text-[11px] text-white/40 uppercase tracking-wider">Transferencia a</p>
+                  <p className="text-[11px] text-white/40 uppercase tracking-wider">Alias</p>
                   <p className="text-white font-semibold text-sm">{TRANSFER_INFO.alias}</p>
                 </div>
                 <button

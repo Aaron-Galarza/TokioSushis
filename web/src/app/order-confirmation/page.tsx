@@ -217,9 +217,9 @@ export default function OrderConfirmationPage() {
             <div className="flex items-start gap-3 border-t border-white/5 pt-3 mt-1">
               <Landmark className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs text-white/40 uppercase tracking-wider">Datos para transferir</p>
+                <p className="text-xs text-white/40 uppercase tracking-wider">Datos para transferir a {TRANSFER_INFO.provider}</p>
                 <p className="text-sm text-white">
-                  Transferencia a: <span className="font-semibold">{TRANSFER_INFO.alias}</span>
+                  Alias: <span className="font-semibold">{TRANSFER_INFO.alias}</span>
                 </p>
                 <p className="text-sm text-white">
                   Titular: <span className="font-semibold">{TRANSFER_INFO.holder}</span>

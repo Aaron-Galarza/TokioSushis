@@ -14,7 +14,7 @@ export const generateComandaHTML = (order: any): string => {
   if (order.paymentMethod === 'cash') {
     paymentLabel = 'Efectivo';
   } else if (order.paymentMethod === 'transfer' || order.paymentMethod === 'transferencia') {
-    paymentLabel = 'Transferencia';
+    paymentLabel = `Transferencia (${TRANSFER_INFO.provider})`;
   } else if (order.paymentMethod === 'debito') {
     paymentLabel = 'Débito (POSNET)';
   } else if (order.paymentMethod === 'credito') {

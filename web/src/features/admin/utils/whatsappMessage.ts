@@ -69,7 +69,7 @@ Si faltó algo o hubo algún inconveniente, contanos por acá así podemos ayuda
 
   const paymentLabel = getFriendlyPaymentMethod(order.paymentMethod, order.deliveryType);
   const transferInfo = order.paymentMethod === 'transferencia'
-    ? `\nTransferencia a: ${TRANSFER_INFO.alias}\nTitular: ${TRANSFER_INFO.holder}`
+    ? `\nTransferencia a ${TRANSFER_INFO.provider}\nAlias: ${TRANSFER_INFO.alias}\nTitular: ${TRANSFER_INFO.holder}`
     : '';
 
   const discountAmount = order.discountAmount ?? order.discount ?? (order.couponCode
